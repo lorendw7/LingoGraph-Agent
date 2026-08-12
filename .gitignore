@@ -1,0 +1,16 @@
+# IDE
+.idea/
+.vscode/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Environment / secrets
+.env
+
+# Large vocabulary data (see README — sourced from eymenefealtun/all-words-in-all-languages)
+raw-word-lists/
