@@ -14,3 +14,6 @@ venv/
 
 # Large vocabulary data (see README — sourced from eymenefealtun/all-words-in-all-languages)
 raw-word-lists/
+
+# Generated per-language output from clean-word-list.ipynb
+data/
