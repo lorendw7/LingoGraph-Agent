@@ -1,0 +1,76 @@
+# The translation evaluation against a real Gemini model. Started by hand only (Actions -> eval ->
+# Run workflow), because every run uses the free tier's daily quota: 12 requests, and some models
+# allow only 20 a day. It needs the repository secret MODEL_API_KEY (a Gemini API key).
+#
+# The agent evaluation is not run here: it needs the word lists in data/, which are not in git.
+name: eval
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: "Gemini model id"
+        default: "gemini-3.5-flash-lite"
+        required: true
+      min_accuracy:
+        description: "Fail if a smaller share of translations is accepted"
+        default: "0.95"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  translation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Inputs go through env, never straight into a shell command.
+      MODEL_PROVIDER: gemini
+      MODEL_NAME: ${{ inputs.model }}
+      MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
+      MODEL_RPM: "10"
+      EVAL_OUT: eval/translation/runs_ci.json
+      EVAL_MIN_ACCURACY: ${{ inputs.min_accuracy }}
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-service.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-service.txt
+
+      - name: Check that the API key is set
+        run: |
+          if [ -z "$MODEL_API_KEY" ]; then
+            echo "::error::Add the repository secret MODEL_API_KEY (Settings -> Secrets and variables -> Actions)."
+            exit 1
+          fi
+
+      - name: Run the translation evaluation
+        run: |
+          set -o pipefail
+          python eval/translation_eval.py 2>&1 | grep -v -i "warn" | tee summary.txt
+
+      - name: Show the summary on the run page
+        if: always()
+        run: |
+          {
+            echo "### Translation evaluation: \`$MODEL_NAME\`"
+            echo '```'
+            sed -n '/^== /,$p' summary.txt 2>/dev/null || echo "No summary: see the log of the previous step."
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the raw runs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: translation-runs-${{ github.run_id }}
+          path: eval/translation/runs_ci.json
+          if-no-files-found: ignore

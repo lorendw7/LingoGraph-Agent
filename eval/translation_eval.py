@@ -7,7 +7,8 @@ Usage (from the project root, with the configured model available):
 Runs the test set (eval/translation/en_zh.json; add words with eval/add_word.py) through agent.tool.translate_words in batches of 10 (the size the agent
 uses), 3 runs at temperature 0.7 (the Stage 1 setting) and 3 runs at temperature 0 (the current one). Writes every
 answer to eval/translation/runs.json (runs_<provider>.json for a hosted model) and prints the
-summary. Set EVAL_OUT to write somewhere else, e.g. to keep runs of two settings apart.
+summary. Set EVAL_OUT to write somewhere else, e.g. to keep runs of two settings apart, and
+EVAL_MIN_ACCURACY (e.g. 0.95) to exit with code 1 when fewer translations are accepted (used in CI).
 """
 import json
 import os
@@ -101,6 +102,19 @@ def main():
 
     OUT.write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
     summarize(words, results)
+    return check_accuracy(words, results, os.getenv("EVAL_MIN_ACCURACY"))
+
+
+def check_accuracy(words, results, minimum: str | None) -> int:
+    """0 if the share of accepted translations (all runs) is at least `minimum`, else 1."""
+    if not minimum:
+        return 0
+    accepted = sum(is_correct(r["answers"][w], words[w]["accept"]) for r in results for w in words)
+    share = accepted / (len(words) * len(results))
+    passed = share >= float(minimum)
+    print(f"\nAccepted {accepted}/{len(words) * len(results)} ({share:.1%}); minimum {float(minimum):.0%}: "
+          f"{'pass' if passed else 'FAIL'}")
+    return 0 if passed else 1
 
 
 def summarize(words, results):
@@ -145,4 +159,4 @@ if __name__ == "__main__":
         summarize(json.loads(TEST_SET.read_text(encoding="utf-8"))["words"],
                   json.loads(runs_file.read_text(encoding="utf-8")))
     else:
-        main()
+        sys.exit(main())
