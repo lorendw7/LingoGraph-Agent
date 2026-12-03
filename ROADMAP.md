@@ -44,17 +44,19 @@ words; 28 unit tests. Still open: Spanish word list quality, lower-case names, "
    do not call a real model.
 5. Run the Stage 1 evaluation again and compare.
 
-## Stage 3: Run it as a service in the cloud — in progress
+## Stage 3: Run it as a service in the cloud — done (2026-12-03)
 
 An 8B model needs a GPU in the cloud, which is too expensive for this project. So the cloud version
 uses a hosted model API, and the local version keeps Ollama.
 
-Progress (2026-12-03): every step except 4 is done. `agent/models.py` switches between Ollama and
+Done (2026-12-03). `agent/models.py` switches between Ollama and
 Google Gemini (free tier, through `langchain-google-genai`); `service.py` serves `POST /words`; the Docker
 image works with Ollama on the host and with Gemini. Step 6: both models get 60/60 agent runs right;
 Gemini is about twice as slow and would cost about $0.009 per request on the paid tier
-([eval/RESULTS.md](eval/RESULTS.md#stage-3-local-model-vs-gemini)). Step 4 is written up in
-[docs/DEPLOY.md](docs/DEPLOY.md) but not deployed.
+([eval/RESULTS.md](eval/RESULTS.md#stage-3-local-model-vs-gemini)). Step 4: the service runs on Cloud Run
+in Tokyo, private (only the owner can call it), with the key in Secret Manager, 0 minimum instances and
+a budget alert ([docs/DEPLOY.md](docs/DEPLOY.md)). It uses `gemini-2.5-flash`: on deploy day the Gemini 3
+Flash models answered "high demand" on the free tier.
 
 1. Choose the model with an environment variable: Ollama locally, a hosted API in the cloud.
 2. A small FastAPI service, for example `POST /words`: a request in, words and translations out as

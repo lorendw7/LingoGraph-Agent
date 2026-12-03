@@ -37,6 +37,15 @@ def test_gemini_uses_googles_client_with_the_default_temperature(monkeypatch):
     assert model.temperature is None  # Google advises against lowering it for Gemini 3
 
 
+def test_gemini_2_keeps_the_temperature_asked_for(monkeypatch):
+    monkeypatch.setenv("MODEL_PROVIDER", "gemini")
+    monkeypatch.setenv("MODEL_NAME", "gemini-2.5-flash")
+    monkeypatch.setenv("MODEL_API_KEY", "test-key")
+    model = models.chat_model(temperature=0)
+    assert isinstance(model, ChatGoogleGenerativeAI)
+    assert model.temperature == 0
+
+
 def test_gemini_with_a_base_url_uses_the_openai_compatible_client(monkeypatch):
     monkeypatch.setenv("MODEL_PROVIDER", "gemini")
     monkeypatch.setenv("MODEL_NAME", "gemini-2.5-flash")

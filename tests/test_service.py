@@ -107,10 +107,12 @@ def test_step_limit_gives_422(client_with):
     assert "steps" in response.json()["detail"]
 
 
-def test_model_failure_gives_503(client_with):
-    with client_with(FakeGraph(error=ConnectionError("no model"))) as client:
+def test_model_failure_gives_503_and_logs_the_reason(client_with, caplog):
+    with client_with(FakeGraph(error=ConnectionError("model is under high demand"))) as client:
         response = client.post("/words", json={"request": "Get 5 words."})
     assert response.status_code == 503
+    assert response.json()["detail"] == "The model is not available: ConnectionError"
+    assert "high demand" in caplog.text  # the provider's message is in the log, not in the response
 
 
 def test_health_lists_model_and_languages(client_with, monkeypatch):

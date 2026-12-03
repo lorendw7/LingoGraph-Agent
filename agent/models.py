@@ -9,6 +9,7 @@
 The agent and the translation tool both use this, so one setting switches the whole app.
 """
 import os
+import re
 
 from dotenv import load_dotenv
 from langchain_core.language_models import BaseChatModel
@@ -60,7 +61,7 @@ def rate_limiter() -> InMemoryRateLimiter | None:
 def chat_model(temperature: float = 0, reasoning: bool | None = None) -> BaseChatModel:
     """A chat model for the configured provider.
 
-    :param temperature: Ollama and openai only. Gemini 3 keeps the API default, because Google
+    :param temperature: ignored by Gemini 3 and later, which keep the API default, because Google
         advises against lowering it (it can make the model loop).
     :param reasoning: Ollama only. qwen3 "thinks" before answering; False skips it, True keeps the
         thinking out of the reply text. Hosted models ignore it.
@@ -83,8 +84,12 @@ def chat_model(temperature: float = 0, reasoning: bool | None = None) -> BaseCha
         # signature", and the OpenAI-compatible client drops it.
         from langchain_google_genai import ChatGoogleGenerativeAI
 
+        # Gemini 3 and later keep the API default temperature (Google advises against lowering it);
+        # older models such as gemini-2.5-flash use the temperature asked for, like Ollama.
+        gemini_3_or_later = re.match(r"(models/)?gemini-([3-9]|\d\d)", model_name()) is not None
         return ChatGoogleGenerativeAI(
             model=model_name(),
+            **({} if gemini_3_or_later else {"temperature": temperature}),
             api_key=api_key,
             max_retries=6,  # backs off and retries on 429 (free-tier rate limits) and 5xx
             timeout=60,

@@ -8,6 +8,7 @@ The graph is built once at start-up and shared by all requests. The response giv
 plus the structured result of the tools, so a client does not have to parse the answer text.
 """
 import json
+import logging
 import time
 from contextlib import asynccontextmanager
 
@@ -21,6 +22,8 @@ from agent import models
 from agent.tool import available_languages
 
 WORD_TOOLS = {"get_n_random_words", "get_n_random_words_by_difficulty_level"}
+# uvicorn sets this logger up, so its lines reach the console and the Cloud Run logs.
+log = logging.getLogger("uvicorn.error")
 
 
 @asynccontextmanager
@@ -71,7 +74,9 @@ async def words(body: WordsRequest) -> WordsResponse:
         state = await app.state.graph.ainvoke({"messages": [HumanMessage(content=body.request)]})
     except GraphRecursionError:
         raise HTTPException(422, f"The agent took more than {main.RECURSION_LIMIT} steps without finishing.")
-    except Exception as exc:  # the model API failed (rate limit after retries, network, bad key)
+    except Exception as exc:  # the model API failed (rate limit after retries, overload, bad key)
+        # The client gets only the type; the log keeps the provider's message, e.g. "high demand".
+        log.exception("Model call failed for %s", models.describe())
         raise HTTPException(503, f"The model is not available: {type(exc).__name__}") from exc
     return summarize(state["messages"], time.time() - start)
 

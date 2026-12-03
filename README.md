@@ -35,7 +35,9 @@ command line (`main.py`) or as an HTTP service (`service.py`, `POST /words`).
 - **Hosted model:** set `MODEL_PROVIDER=gemini` to use the Google Gemini free tier instead of Ollama.
   Measured: `gemini-3.8-flash` is as accurate as `qwen3:8b` (60/60 agent runs right for both) but about
   twice as slow, and would cost about $0.009 per request on the paid tier. See [eval/RESULTS.md](eval/RESULTS.md).
-- **Not done yet:** deployment to the cloud.
+- **Deployed:** a private Cloud Run service in Tokyo that only the owner's Google account can call. It
+  runs `gemini-2.5-flash`, because the Gemini 3 Flash models were overloaded on the free tier on deploy
+  day. See [docs/DEPLOY.md](docs/DEPLOY.md).
 - **Not tested yet:** the Anki tools through MCP.
 - Only the English and Spanish word lists are built.
 
@@ -43,10 +45,10 @@ command line (`main.py`) or as an HTTP service (`service.py`, `POST /words`).
 
 - About 6% of English beginner words are still unusable (mostly names written in lower case, such as `montana`). The Spanish list has verb forms and words without accents (`psiquiatricas`); it is not measured yet.
 - Difficulty comes only from word frequency, so about a quarter of "beginner" words are really harder (`principal`, `syndrome`).
-- 14% of translations in agent runs are the source word. Most are correct (`tennis` in French), a few are missed translations.
+- 8–14% of translations in agent runs with `qwen3:8b` are the source word. Most are correct (`tennis` in French), a few are missed translations.
 - All evaluation judging was done by one reviewer, on small samples.
 
-Next step: deploy to Cloud Run. See [ROADMAP.md](ROADMAP.md).
+Next step: Stage 4 (tests in CI, request logs, a lower thinking level for Gemini). See [ROADMAP.md](ROADMAP.md).
 
 ## Tech stack
 

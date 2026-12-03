@@ -55,6 +55,9 @@ What this shows:
 Conclusion: keep Ollama for development and the evaluation (faster, free, same accuracy) and use Gemini
 where there is no GPU, such as Cloud Run.
 
+The deployed service runs `gemini-2.5-flash`, which this comparison did not measure: on deploy day the
+free tier answered "high demand" for `gemini-3.8-flash` (see [docs/DEPLOY.md](../docs/DEPLOY.md)).
+
 ## Stage 2: after the fixes
 
 What changed (see `git log`): tool errors go back to the model as a message; language and level names are

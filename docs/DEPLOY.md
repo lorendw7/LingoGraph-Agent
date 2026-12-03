@@ -2,7 +2,7 @@
 
 The service is `service.py` (FastAPI). It runs the same agent as `main.py` and answers `POST /words`.
 The model is chosen with environment variables (see [.env.example](../.env.example)): Ollama locally,
-Google Gemini (free tier, `gemini-3.8-flash`) in the cloud.
+Google Gemini (free tier) in the cloud.
 
 ## 1. Locally, without Docker
 
@@ -55,11 +55,16 @@ docker run --rm -p 8080:8080 --env-file .env lingograph-agent
 Checked on 2026-12-03: the image is about 350 MB, runs as a non-root user, contains no `.env`, and on
 Linux (where `data/spanish` does not exist but `data/Spanish` does) a request for "spanish" words works.
 
-## 3. Google Cloud Run (not done yet)
+## 3. Google Cloud Run (deployed 2026-12-03)
 
 Cloud Run scales to zero and has a monthly free allowance, but it **needs a billing account**, and use
 beyond the free allowance is charged. Set the budget alert before the first deploy. Every command below
 creates resources in your Google Cloud project; run them yourself, one by one.
+
+**Use a separate project for Cloud Run, not the one your Gemini key belongs to** (AI Studio creates one
+called "Default Gemini Project"). Cloud Run needs billing on its project, and a Gemini key whose project
+has billing is on the paid tier, so every Gemini call would be charged. Keep billing off on the key's
+project; the key works from any project.
 
 ```bash
 # 0. Install the gcloud CLI, then:
@@ -67,10 +72,18 @@ gcloud auth login
 gcloud config set project YOUR_PROJECT_ID
 REGION=asia-northeast1          # pick the region nearest to you
 
-# 1. A budget alert first (email at 50% and 100% of 5 USD; it warns, it does not stop spending).
+# 1. A budget alert first (email at 50% and 100% of about 5 USD; it warns, it does not stop spending).
+#    The amount must be in the billing account's own currency, or the API answers INVALID_ARGUMENT:
+gcloud billing accounts describe YOUR_BILLING_ACCOUNT_ID --format='value(currencyCode)'   # e.g. JPY
+gcloud services enable billingbudgets.googleapis.com
 gcloud billing budgets create --billing-account=YOUR_BILLING_ACCOUNT_ID \
-  --display-name="lingograph" --budget-amount=5USD \
-  --threshold-rule=percent=0.5 --threshold-rule=percent=1.0
+  --display-name="lingograph" --budget-amount=800JPY \
+  --threshold-rule=percent=0.5 --threshold-rule=percent=1.0 \
+  --filter-projects="projects/$(gcloud config get-value project)" \
+  --billing-project="$(gcloud config get-value project)"
+# On a brand-new project this can fail with "permission ... serviceusage.services.use" for a while,
+# even for the owner. Wait and run it again, or create the budget in the Cloud Console
+# (Billing -> Budgets & alerts).
 
 # 2. APIs the deploy needs.
 gcloud services enable run.googleapis.com cloudbuild.googleapis.com \
@@ -79,6 +92,11 @@ gcloud services enable run.googleapis.com cloudbuild.googleapis.com \
 # 3. The Gemini key in Secret Manager (typed in, so it is not in your shell history or in git).
 printf "Gemini API key: " && read -s KEY && printf "%s" "$KEY" | \
   gcloud secrets create gemini-api-key --data-file=- && unset KEY
+#    In Windows PowerShell, from the project folder, taking the key from .env (a pipe would add a
+#    newline to the key, so it goes through a temporary file):
+#    $key = (Select-String -Path .env -Pattern '^\s*MODEL_API_KEY=(\S+)').Matches[0].Groups[1].Value
+#    $f = New-TemporaryFile; [IO.File]::WriteAllText($f, $key)
+#    gcloud secrets create gemini-api-key --data-file="$f"; Remove-Item $f; Remove-Variable key
 PROJECT_NUMBER=$(gcloud projects describe "$(gcloud config get-value project)" --format='value(projectNumber)')
 gcloud secrets add-iam-policy-binding gemini-api-key \
   --member="serviceAccount:${PROJECT_NUMBER}-compute@developer.gserviceaccount.com" \
@@ -88,8 +106,15 @@ gcloud secrets add-iam-policy-binding gemini-api-key \
 gcloud run deploy lingograph-agent --source . --region "$REGION" \
   --min-instances 0 --max-instances 1 --memory 512Mi --timeout 120 \
   --no-allow-unauthenticated \
-  --set-env-vars MODEL_PROVIDER=gemini,MODEL_NAME=gemini-3.8-flash,MODEL_RPM=10 \
+  --set-env-vars MODEL_PROVIDER=gemini,MODEL_NAME=gemini-2.5-flash,MODEL_RPM=10 \
   --set-secrets MODEL_API_KEY=gemini-api-key:latest
+
+# Which model: the evaluation measured gemini-3.8-flash, but on 2026-12-03 the free tier answered
+# "This model is currently experiencing high demand" for it (gemini-3.5-flash timed out), while
+# gemini-2.5-flash answered at once. The agent works with 2.5 (temperature 0), but it is not in the
+# measured comparison. To switch later without rebuilding:
+#   gcloud run services update lingograph-agent --region "$REGION" --update-env-vars MODEL_NAME=gemini-3.8-flash
+# The service logs the provider's error message (Cloud Run -> lingograph-agent -> Logs) when it answers 503.
 
 # 5. Call it with your own identity (the service is not public). More ways below.
 URL=$(gcloud run services describe lingograph-agent --region "$REGION" --format='value(status.url)')
