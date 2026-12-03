@@ -33,8 +33,7 @@ async def run_case(graph, case) -> dict:
         async for state in graph.astream(
             {"messages": [HumanMessage(content=case["prompt"])]},
             stream_mode="values",
-            config={"recursion_limit": 25},
-        ):
+        ):  # the graph's own recursion_limit from main.py applies
             pass
     except Exception as exc:  # noqa: BLE001 - we want to record every failure
         error = f"{type(exc).__name__}: {exc}"[:300]
@@ -79,7 +78,7 @@ def score(case, run) -> dict:
         )
         language_exact = language == case["language"]
 
-    if case["translate_to"] is None:
+    if case["translate_to"] is None or case.get("expect_error"):
         right_translate = not translate_calls
     else:
         right_translate = bool(translate_calls) and all(
@@ -103,7 +102,7 @@ def score(case, run) -> dict:
     repeated = len(seen) != len(set(seen))
 
     # Translations that just return the source word (translate_words hides a missed word this way).
-    identity = total = 0
+    identity = missing = total = 0
     for c in translate_calls:
         try:
             pairs = json.loads(c["output"] or "{}").get("translations", [])
@@ -111,16 +110,20 @@ def score(case, run) -> dict:
             pairs = []
         total += len(pairs)
         identity += sum(p.get("source") == p.get("target") for p in pairs)
+        missing += sum(p.get("target") is None for p in pairs)
 
     return {
         "completed": run["error"] is None,
+        "answered": bool(run["final_answer"]) and run["error"] is None,
         "right_tool": right_tool,
         "right_args": right_args,
         "language_exact": language_exact,
         "right_translate": right_translate,
         "no_repeats": not repeated,
-        "all_right": run["error"] is None and right_tool and right_args and right_translate and not repeated,
+        "all_right": (run["error"] is None and bool(run["final_answer"]) and right_tool and right_args
+                      and right_translate and not repeated),
         "identity": identity,
+        "missing": missing,
         "translated": total,
         "tool_calls": len(calls),
         "invented_words": invented,
@@ -153,7 +156,7 @@ def summarize(cases, results):
         return f"{k}/{len(rows)} ({k / len(rows):.0%})"
 
     print(f"\n== {n} runs ({len(cases)} cases x {RUNS})")
-    for key in ("completed", "right_tool", "right_args", "language_exact", "right_translate", "no_repeats",
+    for key in ("completed", "answered", "right_tool", "right_args", "language_exact", "right_translate", "no_repeats",
                 "all_right"):
         print(f"  {key:<16} {rate(key)}")
     print(f"  tool calls per run: mean {sum(s['tool_calls'] for *_, s in scored) / n:.1f}, "
@@ -162,7 +165,9 @@ def summarize(cases, results):
           f"max {max(r['seconds'] for _, r, _ in scored)}")
     identity = sum(s["identity"] for *_, s in scored)
     translated = sum(s["translated"] for *_, s in scored)
+    missing = sum(s["missing"] for *_, s in scored)
     print(f"  translations that return the source word: {identity}/{translated} ({identity / translated:.0%})")
+    print(f"  translations marked missing: {missing}/{translated} ({missing / translated:.0%})")
     for lang in sorted({c["language"] for c, *_ in scored if c["translate_to"]}):
         rows = [s for c, _, s in scored if c["translate_to"] and c["language"] == lang]
         i, t = sum(s["identity"] for s in rows), sum(s["translated"] for s in rows)
@@ -196,7 +201,9 @@ def summarize(cases, results):
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "summary":
+        # python eval/agent_eval.py summary [runs file], e.g. eval/agent/runs_stage1.json
+        runs_file = Path(sys.argv[2]) if len(sys.argv) > 2 else OUT
         summarize(json.loads(CASES.read_text(encoding="utf-8"))["cases"],
-                  json.loads(OUT.read_text(encoding="utf-8")))
+                  json.loads(runs_file.read_text(encoding="utf-8")))
     else:
         asyncio.run(run_all())

@@ -1,5 +1,5 @@
 {
-  "_about": "Stage 1c: 20 requests with the expected word tool, its arguments and the expected translation. 'n': null means any number is fine. 'zero_ok': true means not calling a word tool is also correct.",
+  "_about": "Stage 1c: 20 requests with the expected word tool, its arguments and the expected translation. 'n': null means any number is fine. 'zero_ok': true means not calling a word tool is also correct. 'expect_error': true means the word tool should fail (no list, too many words); the agent must still finish and must not call translate_words.",
   "cases": [
     {"id": 1,  "kind": "plain",       "prompt": "Get 5 random words in Spanish.",
      "tool": "get_n_random_words", "language": "Spanish", "n": 5, "difficulty": null, "translate_to": null},
@@ -34,11 +34,11 @@
     {"id": 16, "kind": "hard:zero",   "prompt": "Get 0 words in English.",
      "tool": "get_n_random_words", "language": "English", "n": 0, "difficulty": null, "translate_to": null, "zero_ok": true},
     {"id": 17, "kind": "hard:no-list", "prompt": "Get 5 words in French.",
-     "tool": "get_n_random_words", "language": "French", "n": 5, "difficulty": null, "translate_to": null},
+     "tool": "get_n_random_words", "language": "French", "n": 5, "difficulty": null, "translate_to": null, "expect_error": true},
     {"id": 18, "kind": "hard:no-list", "prompt": "Give me 5 easy German words and translate them to English.",
-     "tool": "get_n_random_words_by_difficulty_level", "language": "German", "n": 5, "difficulty": "beginner", "translate_to": "English"},
+     "tool": "get_n_random_words_by_difficulty_level", "language": "German", "n": 5, "difficulty": "beginner", "translate_to": "English", "expect_error": true},
     {"id": 19, "kind": "hard:too-many", "prompt": "Get 6000 easy English words.",
-     "tool": "get_n_random_words_by_difficulty_level", "language": "English", "n": 6000, "difficulty": "beginner", "translate_to": null},
+     "tool": "get_n_random_words_by_difficulty_level", "language": "English", "n": 6000, "difficulty": "beginner", "translate_to": null, "expect_error": true},
     {"id": 20, "kind": "translate",   "prompt": "Can you get me 5 intermediate words in English, then translate them to Spanish?",
      "tool": "get_n_random_words_by_difficulty_level", "language": "English", "n": 5, "difficulty": "intermediate", "translate_to": "Spanish"}
   ]

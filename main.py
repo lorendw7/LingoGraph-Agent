@@ -5,6 +5,7 @@ from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_mcp_adapters.client import MultiServerMCPClient
 from langchain_ollama import ChatOllama
+from langgraph.errors import GraphRecursionError
 from langgraph.graph import START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 
@@ -20,6 +21,9 @@ load_dotenv()
 AGENT_MODEL = os.getenv("AGENT_MODEL", "qwen3:8b")
 # Path to the built clanki MCP server (build/index.js). Leave unset to run without Anki.
 CLANKI_JS = os.getenv("CLANKI_JS")
+# Most steps in the graph (each model turn and each tool call is one step). A word + translate request
+# takes 5; the limit leaves room for a few retries but stops a model that loops.
+RECURSION_LIMIT = int(os.getenv("RECURSION_LIMIT", "12"))
 
 LOCAL_TOOLS = [
     get_n_random_words,
@@ -40,6 +44,9 @@ The user is going to give you a command. Work out:
 Rules:
 - Call one tool at a time and wait for its result before deciding the next step.
 - Only ever translate the exact words returned by the word tool. Never invent or replace words.
+- If a tool returns an error, explain the problem to the user in plain words. Do not call the same tool
+  again with the same arguments.
+- If a translation is null, say that the word could not be translated. Do not make up a translation.
 
 Example workflows:
 - "Get 20 random words in Spanish."
@@ -72,7 +79,7 @@ async def load_tools():
 
 async def build_graph():
     tools = await load_tools()
-    llm_with_tools = ChatOllama(model=AGENT_MODEL, temperature=0.7, reasoning=True).bind_tools(tools)
+    llm_with_tools = ChatOllama(model=AGENT_MODEL, temperature=0, reasoning=True).bind_tools(tools)
 
     def assistant(state: MessagesState):
         response = llm_with_tools.invoke([SystemMessage(content=SYSTEM_PROMPT)] + state["messages"])
@@ -80,20 +87,25 @@ async def build_graph():
 
     builder = StateGraph(MessagesState)
     builder.add_node("assistant", assistant)
-    builder.add_node("tools", ToolNode(tools))
+    # Send tool errors back to the model as a message, so it can tell the user what went wrong.
+    builder.add_node("tools", ToolNode(tools, handle_tool_errors=lambda e: f"Error: {e}"))
 
     builder.add_edge(START, "assistant")
     builder.add_conditional_edges("assistant", tools_condition)
     builder.add_edge("tools", "assistant")
 
-    return builder.compile()
+    return builder.compile().with_config(recursion_limit=RECURSION_LIMIT)
 
 
 async def main():
     graph = await build_graph()
 
     user_prompt = "Please get 10 easy words in Spanish and translate them to English."
-    result = await graph.ainvoke({"messages": [HumanMessage(content=user_prompt)]})
+    try:
+        result = await graph.ainvoke({"messages": [HumanMessage(content=user_prompt)]})
+    except GraphRecursionError:
+        print(f"Stopped: the agent took more than {RECURSION_LIMIT} steps without finishing.")
+        return
 
     print(f"Final message: {result['messages'][-1].content}")
 

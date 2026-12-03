@@ -29,7 +29,12 @@ Output: an `eval/` folder with the test sets, the scripts and `eval/RESULTS.md`.
 also lists the limits: one person judged everything, the test sets are small, and only one language
 pair is checked.
 
-## Stage 2: Make it robust, then measure again
+## Stage 2: Make it robust, then measure again — done (2026-12-03)
+
+Results: [eval/RESULTS.md](eval/RESULTS.md#stage-2-after-the-fixes). The agent now finishes with a right answer in
+60/60 runs (50/60 before); translations that silently return the source word fell from 28% to 14%, and missed
+ones are reported; unusable English beginner words fell to about 6% with a new filter that removes no usable
+words; 28 unit tests. Still open: Spanish word list quality, lower-case names, "too hard" beginner words.
 
 1. Tool errors go back to the model as a message instead of stopping the agent. Language names are
    normalized (`spanish` → `Spanish`), and a bad number of words gets a clear reason.

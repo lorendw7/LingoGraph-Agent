@@ -40,7 +40,9 @@ class RecordingModel:
         return reply
 
 
-def is_correct(target: str, accept: list[str]) -> bool:
+def is_correct(target: str | None, accept: list[str]) -> bool:
+    if not target:
+        return False
     target = target.strip()
     return target in accept or any(part in accept for part in SPLIT.split(target) if part)
 
@@ -90,10 +92,12 @@ def summarize(words, results):
         n_words = len(words) * len(runs)
         correct = sum(is_correct(r["answers"][w], words[w]["accept"]) for r in runs for w in words)
         identity = sum(r["answers"][w] == w for r in runs for w in words)
+        missing = sum(r["answers"][w] is None for r in runs for w in words)
         replies = [raw for r in runs for raw in r["raw_replies"]]
         strict_fail = sum(not parses_as_json(raw) for raw in replies)
         print(f"\n== temperature {temperature} ({len(runs)} runs, {n_words} translations, {len(replies)} model calls)")
         print(f"accuracy {correct}/{n_words} ({correct / n_words:.0%}); original word returned {identity}; "
+              f"marked missing {missing}; "
               f"replies that are not plain JSON {strict_fail}/{len(replies)}")
         for g in groups:
             ws = [w for w in words if words[w]["group"] == g]
@@ -108,7 +112,9 @@ def summarize(words, results):
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "summary":
+        # python eval/translation_eval.py summary [runs file], e.g. eval/translation/runs_stage1.json
+        runs_file = Path(sys.argv[2]) if len(sys.argv) > 2 else OUT
         summarize(json.loads(TEST_SET.read_text(encoding="utf-8"))["words"],
-                  json.loads(OUT.read_text(encoding="utf-8")))
+                  json.loads(runs_file.read_text(encoding="utf-8")))
     else:
         main()

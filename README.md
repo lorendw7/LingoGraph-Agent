@@ -26,19 +26,21 @@ A local model decides which tool to call next, in a LangGraph loop (the ReAct pa
 
 ## Status
 
-- **Works:** `python main.py` runs the example request end to end with `qwen3:8b` on Ollama, without the Anki tools. It took about 20 seconds on my machine.
+- **Works:** `python main.py` runs the example request end to end with `qwen3:8b` on Ollama, without the Anki tools, in about 10 seconds on my machine.
+- **Measured:** in 20 test requests × 3 runs the agent picks the right tool and arguments and finishes with an answer every time, including unknown languages and impossible numbers of words. See [eval/RESULTS.md](eval/RESULTS.md).
+- **Tested:** 28 unit tests for the tools (`python -m pytest`).
 - **Not tested yet:** the Anki tools through MCP.
 - Only the English and Spanish word lists are built.
 - It uses local models only. There is no cloud model option yet.
 
 ## Known limitations
 
-- The word lists contain names, abbreviations and some words from other languages. For example, `home` came back as a Spanish beginner word. Difficulty comes only from word frequency, so a common word is not always an easy one.
-- When the model misses a word, `translate_words` returns the original word as the translation. The error is hidden.
-- Tool errors, such as an unknown language or asking for too many words, stop the agent.
-- There is no step limit and no tests yet. A first evaluation is in [eval/RESULTS.md](eval/RESULTS.md).
+- About 6% of English beginner words are still unusable (mostly names written in lower case, such as `montana`). The Spanish list has verb forms and words without accents (`psiquiatricas`); it is not measured yet.
+- Difficulty comes only from word frequency, so about a quarter of "beginner" words are really harder (`principal`, `syndrome`).
+- 14% of translations in agent runs are the source word. Most are correct (`tennis` in French), a few are missed translations.
+- All evaluation judging was done by one reviewer, on small samples.
 
-Next step: add a small evaluation, fix the problems above, and measure again. See [ROADMAP.md](ROADMAP.md).
+Next step: run the agent as a small service. See [ROADMAP.md](ROADMAP.md).
 
 ## Tech stack
 
@@ -74,7 +76,7 @@ languages you need) and place the folders under `raw-word-lists/` to reproduce t
 ### 1. Install dependencies
 
 ```bash
-pip install pandas spacy spacy-transformers wordfreq langchain langchain-core langchain-ollama langchain-mcp-adapters langgraph
+pip install pandas spacy spacy-transformers wordfreq langchain langchain-core langchain-ollama langchain-mcp-adapters langgraph python-dotenv pytest
 ```
 
 `langchain-ollama` 1.x needs `langchain-core` 1.x. If importing it fails with
@@ -124,6 +126,19 @@ Optional settings (environment variables or a `.env` file):
 * `AGENT_MODEL` — Ollama model for the agent (default `qwen3:8b`; it must support tool calling).
 * `CLANKI_JS` — path to a built clanki (Anki) MCP server (`build/index.js`).
   When it is unset, the agent runs without the Anki tools (`create-deck`, `create-card`).
+* `RECURSION_LIMIT` — the most graph steps per request (default `12`; a word + translate request takes 5).
+  Raise it for long Anki workflows.
+
+### 6. Run the tests and the evaluation
+
+```bash
+python -m pytest                      # unit tests, no model needed
+python eval/wordlist_eval.py compare  # word list filters on the judged sample
+python eval/translation_eval.py       # 40 words English -> Chinese, needs Ollama
+python eval/agent_eval.py             # 20 requests x 3 runs, needs Ollama (about 10 minutes)
+```
+
+Run them from the project root: the scripts read `data/` and `eval/` with relative paths.
 
 ## Learning objectives
 

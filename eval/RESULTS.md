@@ -1,9 +1,97 @@
-# Stage 1 results: measuring the agent
+# Evaluation results
+
+- [Stage 2: after the fixes](#stage-2-after-the-fixes) (2026-12-03)
+- [Stage 1: measuring the agent](#stage-1-measuring-the-agent) (2026-12-03)
+
+## Stage 2: after the fixes
+
+What changed (see `git log`): tool errors go back to the model as a message; language and level names are
+matched in any case; a bad number of words gets a clear reason; a missed translation is `null` and listed in
+`missing` instead of being the source word; translation and the agent use temperature 0; the graph stops
+after 12 steps (`RECURSION_LIMIT`); the system prompt tells the model to explain errors and not retry them;
+the word lists drop single characters and (except in German) words with a capital letter; 28 pytest unit tests
+(`python -m pytest`, no model needed).
+
+The Stage 1 runs were re-scored with the same scorer for this comparison (raw runs:
+`agent/runs_stage1.json`, `translation/runs_stage1.json`). One scoring change: for a request whose word
+tool must fail (no list, too many words), the right outcome is now "the agent answers and does not call
+`translate_words`".
+
+| Metric | Stage 1 | Stage 2 |
+| --- | --- | --- |
+| **1a** Unusable English beginner words | 38% (50 words); 24% on a fresh 100 | **6%** of the words the new filter keeps (fresh 100) |
+| **1a** Usable words removed by the filter | – | **0** of 76 (the `PROPN` filter removed 8) |
+| **1b** Accepted translations, temperature 0 / 0.7 | 100% / 98% | 100% / 100% |
+| **1b** Real words wrongly marked missing | – | 0/240 |
+| **1c** Runs that finish with an answer | 51/60 (85%) | **60/60 (100%)** |
+| **1c** Everything right | 50/60 (83%) | **60/60 (100%)** |
+| **1c** Language name passed exactly (`Spanish`) | 54/60 | 60/60 (and the tool now accepts any case) |
+| **1c** Repeated identical tool calls | 1 run (5 calls) | 0 |
+| **1c** Invented words sent for translation | 1 | 0 |
+| **1c** Source word returned as the translation | 34/120 (28%) | **17/120 (14%)** |
+| **1c** Translations marked missing (and said so to the user) | 0 | 7/120 (6%) |
+| **1c** Tool calls per run, mean / max | 1.4 / 5 | 1.3 / 2 |
+| **1c** Time per run, mean / max | 7.9 s / 17.1 s | 7.5 s / 14.3 s |
+
+### 2a Word list filter
+
+The two candidate filters were compared on a fresh sample of 100 English beginner words (seed 3, none of
+them seen before), judged with the same [rules](wordlist/RULES.md). Script: `python eval/wordlist_eval.py compare`.
+
+| Filter | Unusable removed | `ok` words lost | `too_hard` words lost | Unusable among kept words |
+| --- | --- | --- | --- | --- |
+| None | 0/24 | 0 | 0 | 24/100 (24%) |
+| Drop `PROPN` (spaCy) | 20/24 | 3 (`sang`, `nail`, `hurt`) | 5 | 4/72 (6%) |
+| **Drop a capital letter or one character** | 19/24 | **0** | **0** | 5/81 (6%) |
+| Both | 21/24 | 3 | 5 | 3/71 (4%) |
+
+- Both filters leave about 6% unusable words, but the capital-letter rule loses no usable words, so it was
+  added to the notebook (`is_learnable`, applied in `clean_up_and_export`). German skips the capital rule,
+  because every German noun starts with a capital.
+- What it still misses: names written in lower case (`montana`, `leo`, `albert`, `african`) and dialect
+  forms (`t'other`).
+- The filter was applied to the existing `data/` lists with the notebook's own function, which gives the same
+  result as re-running the notebook because the filter only looks at the final word. English went from
+  111,867 to 73,803 words (beginner 5,910 → 4,656). **Spanish lost 1 word**: its raw list is almost all lower
+  case, so its problems (verb forms, missing accents such as `psiquiatricas`) need a different fix.
+- The two Stage 1 samples (38% vs this 24% unusable before filtering) differ by more than one would like;
+  with 50 and 100 words both are within the sampling error. Pooled, about 29% of unfiltered beginner words
+  were unusable.
+
+### 2b Translation
+
+Same 40 words, same runs (`translation/runs.json`). Accuracy is 100% at both temperatures; at temperature 0
+all 40 words get the same answer in all 3 runs (38/40 at 0.7). The new "use null if you do not know the
+word" instruction did not make the model drop any of these real words. The test set is still all clean
+dictionary words, so it says nothing about how the tool handles the messy words in 1c.
+
+### 2c Agent
+
+Same 20 requests, 3 runs each (`agent/runs.json`):
+
+- Every error case now ends with an answer, for example: "The system doesn't have a word list for French.
+  Available languages are English and Spanish." and "The system can only provide up to 4,656 beginner-level
+  English words." For "0 words" the model answers from the tool description without calling a tool.
+- Missed translations reach the user, for example `zaza → ❌ Could not translate`.
+- The 17 remaining "source word" translations are mostly correct: `tennis`, `intelligent`, `staff` and `finale`
+  are the same in French, and `basilica`, `aerobic` and `distal` are close loanwords. A few are still wrong:
+  `tronaba` ("it thundered") and `fullero` ("cheat") were left untranslated.
+- Temperature 0 makes runs repeatable but does not remove the randomness of the word tool itself.
+
+### What is still open
+
+- Spanish word list quality (verb forms, missing accents) is not measured and not fixed.
+- Lower-case names in the English list (`montana`, `leo`).
+- "Too hard" beginner words stay at about a quarter of the list: difficulty comes only from frequency.
+- The 1b test set has no messy words; a "should be missing" group would test the `null` rule directly.
+- All judging is still by one reviewer (Claude); the samples are small.
+
+## Stage 1: measuring the agent
 
 Run on 2026-12-03 with `qwen3:8b` on Ollama (RTX 5070 Ti laptop GPU), the English and Spanish word lists
 built by `clean-word-list.ipynb`, and the code at commit `2382399` plus the scripts in this folder.
 
-## Summary
+### Summary
 
 | Area | Main number | What it means |
 | --- | --- | --- |
@@ -14,7 +102,7 @@ built by `clean-word-list.ipynb`, and the code at commit `2382399` plus the scri
 The three biggest problems, in order: unusable words in the lists (1a), tool errors that stop the agent (1c),
 and translations that silently return the source word, 28% of translations in real agent runs (1c).
 
-## 1a Word lists
+### 1a Word lists
 
 How: 50 random English `beginner` words (seed 1), judged with the rules in
 [wordlist/RULES.md](wordlist/RULES.md). Then a filter that drops words spaCy tags as `PROPN`
@@ -38,7 +126,7 @@ Script: [wordlist_eval.py](wordlist_eval.py). Labels: [wordlist/judgments.csv](w
 - "Too hard" stays at about 25% with either filter. Difficulty comes only from word frequency, and frequent
   words like `principal` or `syndrome` are not beginner words.
 
-## 1b Translation
+### 1b Translation
 
 How: a fixed set of 40 English words in four groups, with the Chinese translations accepted for each
 ([translation/en_zh.json](translation/en_zh.json)). `translate_words` is called in batches of 10, as the agent
@@ -60,7 +148,7 @@ does, 3 runs at temperature 0.7 (the current setting) and 3 runs at 0. Script:
   come from the word lists, 28% of translations returned the source word. The next version of the test set
   should include words like the ones the lists actually produce.
 
-## 1c Agent
+### 1c Agent
 
 How: 20 requests ([agent/cases.json](agent/cases.json)), each with the expected tool, arguments and
 translation, run 3 times each through `main.build_graph()` unchanged (`recursion_limit` 25).
@@ -101,7 +189,7 @@ Other findings:
   `contagias`, `psiquiatricas`). A few are fine (`tempo`, `modem`). The final answer often hides this as
   "same in English".
 
-## What Stage 2 should fix first
+### What Stage 2 should fix first (written after Stage 1)
 
 1. **Tool errors** (9/60 runs crash): return a clear message for an unknown language, too many words and
    zero words, so the model can answer the user. Normalize language names (`spanish` → `Spanish`).
@@ -112,7 +200,7 @@ Other findings:
 5. **Step limit:** the zero-words loop shows the need for a lower `recursion_limit` and a stop condition.
 6. Add realistic, messy words to the 1b test set, so it catches what 1c found.
 
-## Limits
+### Limits
 
 - **One judge.** Claude judged the word samples and wrote the accepted translations, using general knowledge
   of English, Chinese and CEFR levels, not a CEFR word list. B1 vs B2 is a judgement call. The project

@@ -90,5 +90,41 @@ def score() -> None:
         print(f"    unusable words it keeps: {missed}")
 
 
+def capital_or_single(word: str) -> bool:
+    """The second filter: drop words with a capital letter or only one character."""
+    return word == word.lower() and len(word) > 1
+
+
+def compare() -> None:
+    """Stage 2: compare the filters on a fresh sample that neither filter was designed from."""
+    pos = json.loads(POS_CACHE.read_text(encoding="utf-8"))
+    rows = [r for r in csv.DictReader(JUDGMENTS.open(encoding="utf-8")) if r["sample"] == "fresh"]
+    unusable = [r for r in rows if r["label"] in UNUSABLE]
+    print(f"Fresh sample: {len(rows)} words, {len(unusable)} unusable ({len(unusable) / len(rows):.0%}), "
+          f"{sum(r['label'] == 'ok' for r in rows)} ok, {sum(r['label'] == 'too_hard' for r in rows)} too_hard")
+
+    candidates = {
+        "no filter": lambda w: True,
+        "drop PROPN": lambda w: no_propn(w, pos),
+        "drop capital or single character": capital_or_single,
+        "both": lambda w: no_propn(w, pos) and capital_or_single(w),
+    }
+    print(f"\n{'filter':<34}{'unusable removed':>18}{'ok lost':>9}{'too_hard lost':>15}{'unusable left':>16}")
+    for name, keep in candidates.items():
+        kept = [r for r in rows if keep(r["word"])]
+        dropped = [r for r in rows if not keep(r["word"])]
+        removed = sum(r["label"] in UNUSABLE for r in dropped)
+        ok_lost = [r["word"] for r in dropped if r["label"] == "ok"]
+        hard_lost = [r["word"] for r in dropped if r["label"] == "too_hard"]
+        left = sum(r["label"] in UNUSABLE for r in kept)
+        print(f"{name:<34}{f'{removed}/{len(unusable)}':>18}{len(ok_lost):>9}{len(hard_lost):>15}"
+              f"{f'{left}/{len(kept)} ({left / len(kept):.0%})':>16}")
+        if ok_lost:
+            print(f"    ok words lost: {ok_lost}")
+        missed = [r["word"] for r in kept if r["label"] in UNUSABLE]
+        if missed and name != "no filter":
+            print(f"    unusable words kept: {missed}")
+
+
 if __name__ == "__main__":
-    {"tag": tag, "sample": sample, "score": score}[sys.argv[1]]()
+    {"tag": tag, "sample": sample, "score": score, "compare": compare}[sys.argv[1]]()
