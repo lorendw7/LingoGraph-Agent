@@ -15,6 +15,10 @@ curl -X POST localhost:8080/words -H "Content-Type: application/json" \
 
 Interactive API docs: http://localhost:8080/docs
 
+The web page is served at http://localhost:8080/ once it is built (`cd web && npm ci && npm run build`).
+While changing it, `npm run dev` in `web/` serves it at http://localhost:5173 and sends the API calls to
+the service on port 8080.
+
 Example response (shortened):
 
 ```json
@@ -52,7 +56,10 @@ docker run --rm -p 8080:8080 --env-file .env lingograph-agent
 # --env-file reads every line literally: one value per name, and no "# comment" after a value.
 ```
 
-Checked on 2026-12-03: the image is about 350 MB, runs as a non-root user, contains no `.env`, and on
+The image also builds the web page (a Node stage; Node itself is not in the final image), so
+http://localhost:8080/ shows it.
+
+Checked on 2026-12-03: the image is about 350 MB (about 400 MB on 2026-12-04 with the web page), runs as a non-root user, contains no `.env`, and on
 Linux (where `data/spanish` does not exist but `data/Spanish` does) a request for "spanish" words works.
 
 ## 3. Google Cloud Run (deployed 2026-12-03)
@@ -137,8 +144,11 @@ gcloud run services proxy lingograph-agent --region "$REGION" --port 8080
 # If your gcloud version does not know this command: gcloud beta run services proxy ...
 ```
 
-While it runs, http://localhost:8080/docs is the interactive API page ("Try it out" on `POST /words`),
-and scripts can call `http://localhost:8080/words`. Ctrl+C stops it.
+The first time, gcloud asks to install the `cloud-run-proxy` component: run the command in a normal
+terminal and answer `Y` (it cannot install it in a non-interactive shell).
+
+While it runs, http://localhost:8080/ is the web page, http://localhost:8080/docs is the interactive API
+page ("Try it out" on `POST /words`), and scripts can call `http://localhost:8080/words`. Ctrl+C stops it.
 
 **Direct calls with an identity token (for scripts).** A token is valid for about an hour.
 
@@ -258,6 +268,28 @@ gcloud artifacts docker images list \
 
 A "Keep" rule always wins over a "Delete" rule, so the two newest images stay. Check the result in the
 Cloud Console (Artifact Registry → `cloud-run-source-deploy`) after the first cleanup.
+
+## Evaluation on GitHub Actions
+
+[.github/workflows/eval.yml](../.github/workflows/eval.yml) runs the translation evaluation (the
+English → Chinese test set in `eval/translation/`) on a Gemini model. It only runs when started by hand,
+because each run uses the free tier's daily quota (about 12 requests; some models allow only 20 a day).
+
+1. Add the Gemini key as a repository secret, once. GitHub stores it encrypted and hides it in logs.
+   On the website: Settings → Secrets and variables → Actions → New repository secret, name
+   `MODEL_API_KEY`. Or from the project folder (it asks for the value, so the key is not in your shell
+   history):
+
+   ```bash
+   gh secret set MODEL_API_KEY
+   ```
+
+2. Actions → eval → Run workflow. Choose the model (default `gemini-3.5-flash-lite`) and the smallest
+   share of accepted translations (default `0.95`). Or: `gh workflow run eval -f model=gemini-3.8-flash`.
+
+The run page shows the summary; the raw runs are kept as an artifact for 90 days. The run fails when
+fewer translations than the minimum are accepted, or when the key is missing. The agent evaluation does
+not run here, because it needs the word lists in `data/`, which are not in git.
 
 ## Other free hosts
 

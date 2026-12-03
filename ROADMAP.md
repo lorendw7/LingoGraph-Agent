@@ -70,8 +70,9 @@ a budget alert ([docs/DEPLOY.md](docs/DEPLOY.md)). It uses `gemini-3.5-flash-lit
 
 ## Stage 4: Keep improving
 
-- GitHub Actions runs the unit tests on every push — done (2026-12-03). Still open: a small part of
-  the evaluation in CI, which needs a Gemini key as a repository secret.
+- GitHub Actions runs the unit tests on every push — done (2026-12-03). The translation evaluation
+  runs on GitHub Actions when started by hand — done (2026-12-04); it needs the Gemini key as the
+  repository secret `MODEL_API_KEY` ([docs/DEPLOY.md](docs/DEPLOY.md#evaluation-on-github-actions)).
 - Log each request: the tools called, the number of steps, the time and the tokens used — done
   (2026-12-03): one JSON line per request, structured in Cloud Logging ([docs/DEPLOY.md](docs/DEPLOY.md#request-logs)).
 - Every wrong translation I find becomes a new test case — the tool is done (2026-12-03):
@@ -80,4 +81,5 @@ a budget alert ([docs/DEPLOY.md](docs/DEPLOY.md)). It uses `gemini-3.5-flash-lit
   thinking level "minimal" (Flash) or "low" for translation. On the deployed `gemini-3.5-flash-lite` it
   changes nothing (it already thinks minimally). Still open: measure it on `gemini-3.8-flash`, whose free
   quota was used up that day ([eval/RESULTS.md](eval/RESULTS.md#stage-4-less-thinking-for-translation)).
-- Maybe later: a small React page for the service.
+- A small React page for the service — done (2026-12-04): [web/](web/), served by the service at `/`,
+  also on Cloud Run (through `gcloud run services proxy`).

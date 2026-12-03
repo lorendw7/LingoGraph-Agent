@@ -175,3 +175,21 @@ def test_failed_requests_are_logged_with_the_error(client_with, capsys, error, s
     assert record["error"] == type(error).__name__
     assert record["tokens"] == {"input": 50, "output": 5}  # tokens spent before the failure still count
     assert "steps" not in record
+
+
+def test_the_built_page_is_served_after_the_api(tmp_path):
+    (tmp_path / "index.html").write_text("<h1>page</h1>", encoding="utf-8")
+    app = service.FastAPI()
+
+    @app.get("/health")
+    def health():
+        return {"status": "ok"}
+
+    assert service.mount_web(app, tmp_path)
+    client = TestClient(app)
+    assert client.get("/").text == "<h1>page</h1>"
+    assert client.get("/health").json() == {"status": "ok"}  # the API still wins
+
+
+def test_without_a_build_only_the_api_is_served(tmp_path):
+    assert not service.mount_web(service.FastAPI(), tmp_path)

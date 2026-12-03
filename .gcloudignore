@@ -18,3 +18,5 @@ raw-word-lists/
 eval/
 tests/
 *.ipynb
+web/node_modules/
+web/dist/

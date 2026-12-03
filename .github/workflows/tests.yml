@@ -1,4 +1,4 @@
-# Runs the unit tests on every push and pull request to main.
+# Runs the unit tests, and builds the web page, on every push and pull request to main.
 # The tests need no model, no API key and no data/ folder (they use fake models and temporary word
 # lists), so this workflow uses no secrets.
 name: tests
@@ -33,3 +33,22 @@ jobs:
 
       - name: Run the unit tests
         run: python -m pytest -q
+
+  web:
+    # Type-checks and builds the web page (web/), the same way the Docker build does.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"  # the same as the Docker image
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci
+      - run: npm run build

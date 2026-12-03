@@ -7,6 +7,8 @@
 The graph is built once at start-up and shared by all requests. The response gives the agent's answer
 plus the structured result of the tools, so a client does not have to parse the answer text.
 
+GET / serves the web page from web/dist when it has been built (cd web && npm run build).
+
 Every POST /words also writes one JSON line to stdout (see log_request). Cloud Run stores it as a
 structured log entry, so requests can be filtered and counted in Logs Explorer.
 """
@@ -14,8 +16,10 @@ import json
 import logging
 import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
+from fastapi.staticfiles import StaticFiles
 from langchain_core.callbacks import UsageMetadataCallbackHandler
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.errors import GraphRecursionError
@@ -164,3 +168,18 @@ def summarize(messages: list, seconds: float) -> WordsResponse:
         seconds=round(seconds, 2),
         model=models.describe(),
     )
+
+
+WEB_DIST = Path(__file__).parent / "web" / "dist"
+
+
+def mount_web(target: FastAPI, directory: Path) -> bool:
+    """Serve the built web page at "/". Call it after the API routes are defined: a mount at "/"
+    catches every path, so it has to come last. Without a build only the API is served."""
+    if not (directory / "index.html").is_file():
+        return False
+    target.mount("/", StaticFiles(directory=directory, html=True), name="web")
+    return True
+
+
+mount_web(app, WEB_DIST)

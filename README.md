@@ -31,10 +31,15 @@ command line (`main.py`) or as an HTTP service (`service.py`, `POST /words`).
 
 - **Works:** `python main.py` runs the example request end to end with `qwen3:8b` on Ollama, without the Anki tools, in about 10 seconds on my machine.
 - **Measured:** in 20 test requests × 3 runs the agent picks the right tool and arguments and finishes with an answer every time, including unknown languages and impossible numbers of words. See [eval/RESULTS.md](eval/RESULTS.md).
-- **Tested:** 67 unit tests for the tools, the model switch, the service and the eval helper (`python -m pytest`). GitHub
-  Actions runs them on every push ([.github/workflows/tests.yml](.github/workflows/tests.yml)).
+- **Tested:** 75 unit tests for the tools, the model switch, the service and the eval helpers (`python -m pytest`). GitHub
+  Actions runs them, and builds the web page, on every push ([.github/workflows/tests.yml](.github/workflows/tests.yml)).
+  A second workflow, started by hand, runs the translation evaluation on a Gemini model and fails below
+  95% accepted ([.github/workflows/eval.yml](.github/workflows/eval.yml)).
 - **Service:** `service.py` answers `POST /words` with the words, translations, tool calls, steps and time.
   It runs in Docker (checked on Linux) with Ollama on the host. See [docs/DEPLOY.md](docs/DEPLOY.md).
+- **Web page:** a small React page ([web/](web/)) served by the service at `/`: type a request, see the
+  answer, the translation table and the tool calls. The Docker image builds it, so the deployed service
+  has it too (open it through `gcloud run services proxy`, see [docs/DEPLOY.md](docs/DEPLOY.md#calling-the-deployed-service)).
 - **Hosted model:** set `MODEL_PROVIDER=gemini` to use the Google Gemini free tier instead of Ollama.
   Measured: `gemini-3.8-flash` is as accurate as `qwen3:8b` (60/60 agent runs right for both) but about
   twice as slow, and would cost about $0.009 per request on the paid tier. See [eval/RESULTS.md](eval/RESULTS.md).
@@ -52,13 +57,14 @@ command line (`main.py`) or as an HTTP service (`service.py`, `POST /words`).
 - 8–14% of translations in agent runs with `qwen3:8b` are the source word. Most are correct (`tennis` in French), a few are missed translations.
 - All evaluation judging was done by one reviewer, on small samples.
 
-Next step: Stage 4 (tests in CI, request logs, a lower thinking level for Gemini). See [ROADMAP.md](ROADMAP.md).
+Stage 4 is mostly done; still open: measuring the lower thinking level on `gemini-3.8-flash`. See [ROADMAP.md](ROADMAP.md).
 
 ## Tech stack
 
 * **Orchestration:** [LangGraph](https://github.com/langchain-ai/langgraph)
 * **Model:** Ollama (local, `qwen3:8b`), Google Gemini (`langchain-google-genai`) or any OpenAI-compatible API
 * **Service:** FastAPI, Docker
+* **Web page:** React, TypeScript, Vite
 * **Tools:** LangChain tools, plus Model Context Protocol (MCP) for the optional Anki tools
 * **Language:** Python 3.10+
 
@@ -70,13 +76,14 @@ LingoGraph-Agent/
 │   ├── models.py           # Picks the chat model from environment variables (Ollama, Gemini, ...)
 │   └── tool.py             # LangChain tools: random words (optionally by difficulty) and translation
 ├── main.py                 # The LangGraph agent; also runs one example request from the command line
-├── service.py              # FastAPI service: POST /words, GET /health
+├── service.py              # FastAPI service: POST /words, GET /health, and the web page at /
+├── web/                    # The web page (React + TypeScript, built with Vite)
 ├── Dockerfile              # Image for the service, with the cleaned word lists
 ├── requirements-service.txt
 ├── .env.example            # Every setting, with comments
 ├── docs/DEPLOY.md          # Running the service locally, in Docker and on Cloud Run
 ├── tests/                  # pytest unit tests (no model needed)
-├── .github/workflows/      # GitHub Actions: the unit tests on every push
+├── .github/workflows/      # GitHub Actions: tests and web build on every push; the eval by hand
 ├── eval/                   # Evaluation scripts, test sets and RESULTS.md
 ├── clean-word-list.ipynb   # Notebook that builds the cleaned word lists
 ├── raw-word-lists/         # Raw per-language word lists (not tracked in git, see below)
@@ -162,7 +169,16 @@ Optional settings (environment variables or a `.env` file; all of them are in [.
 
 ```bash
 uvicorn service:app --port 8080      # then open http://localhost:8080/docs
-docker build -t lingograph-agent .   # or run it in Docker
+docker build -t lingograph-agent .   # or run it in Docker (the image includes the web page)
+```
+
+The web page needs Node.js 20.19 or newer (22.12+ on the 22 line):
+
+```bash
+cd web
+npm ci
+npm run dev     # http://localhost:5173, with the service running on port 8080
+npm run build   # or build it once; then the service itself serves it at http://localhost:8080/
 ```
 
 Details, the response format and the Cloud Run steps: [docs/DEPLOY.md](docs/DEPLOY.md).
@@ -179,6 +195,9 @@ python eval/agent_eval.py             # 20 requests x 3 runs (about 10 minutes o
 The evaluation uses the configured model. Results for a hosted model go to their own files, for example
 `eval/agent/runs_gemini.json`. Run everything from the project root: the scripts read `data/` and `eval/`
 with relative paths.
+
+On GitHub: Actions → eval → Run workflow runs the translation evaluation on the Gemini model you name.
+It needs the repository secret `MODEL_API_KEY` (a Gemini API key); see [docs/DEPLOY.md](docs/DEPLOY.md#evaluation-on-github-actions).
 
 Found a wrong translation? Add the word to the test set with every translation you would accept; it goes
 into the group `reported`, which the translation summary shows on its own:

@@ -18,3 +18,5 @@ tests/
 data/**
 !data/*/
 !data/*/word-list-cleaned.json
+web/node_modules
+web/dist

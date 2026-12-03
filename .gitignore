@@ -22,3 +22,7 @@ data/
 
 # Written by the Artifact Registry cleanup step in docs/DEPLOY.md
 cleanup-policy.json
+
+# Web page: installed packages and the build (made by npm, and inside the Docker build)
+web/node_modules/
+web/dist/
