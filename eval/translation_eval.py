@@ -4,7 +4,7 @@ Usage (from the project root, with the configured model available):
     python eval/translation_eval.py
     python eval/translation_eval.py summary [runs file]
 
-Runs the 40-word test set through agent.tool.translate_words in batches of 10 (the size the agent
+Runs the test set (eval/translation/en_zh.json; add words with eval/add_word.py) through agent.tool.translate_words in batches of 10 (the size the agent
 uses), 3 runs at temperature 0.7 (the Stage 1 setting) and 3 runs at temperature 0 (the current one). Writes every
 answer to eval/translation/runs.json (runs_<provider>.json for a hosted model) and prints the
 summary. Set EVAL_OUT to write somewhere else, e.g. to keep runs of two settings apart.

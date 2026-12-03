@@ -74,7 +74,8 @@ a budget alert ([docs/DEPLOY.md](docs/DEPLOY.md)). It uses `gemini-3.5-flash-lit
   the evaluation in CI, which needs a Gemini key as a repository secret.
 - Log each request: the tools called, the number of steps, the time and the tokens used — done
   (2026-12-03): one JSON line per request, structured in Cloud Logging ([docs/DEPLOY.md](docs/DEPLOY.md#request-logs)).
-- Every wrong translation I find becomes a new test case.
+- Every wrong translation I find becomes a new test case — the tool is done (2026-12-03):
+  `python eval/add_word.py WORD ANSWER...` adds it to the group `reported`. Finding the words is ongoing.
 - Use a lower thinking level for `translate_words` on Gemini — code done (2026-12-03): Gemini 3 gets
   thinking level "minimal" (Flash) or "low" for translation. On the deployed `gemini-3.5-flash-lite` it
   changes nothing (it already thinks minimally). Still open: measure it on `gemini-3.8-flash`, whose free

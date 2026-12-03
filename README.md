@@ -31,7 +31,7 @@ command line (`main.py`) or as an HTTP service (`service.py`, `POST /words`).
 
 - **Works:** `python main.py` runs the example request end to end with `qwen3:8b` on Ollama, without the Anki tools, in about 10 seconds on my machine.
 - **Measured:** in 20 test requests × 3 runs the agent picks the right tool and arguments and finishes with an answer every time, including unknown languages and impossible numbers of words. See [eval/RESULTS.md](eval/RESULTS.md).
-- **Tested:** 60 unit tests for the tools, the model switch and the service (`python -m pytest`). GitHub
+- **Tested:** 67 unit tests for the tools, the model switch, the service and the eval helper (`python -m pytest`). GitHub
   Actions runs them on every push ([.github/workflows/tests.yml](.github/workflows/tests.yml)).
 - **Service:** `service.py` answers `POST /words` with the words, translations, tool calls, steps and time.
   It runs in Docker (checked on Linux) with Ollama on the host. See [docs/DEPLOY.md](docs/DEPLOY.md).
@@ -172,13 +172,20 @@ Details, the response format and the Cloud Run steps: [docs/DEPLOY.md](docs/DEPL
 ```bash
 python -m pytest                      # unit tests, no model needed
 python eval/wordlist_eval.py compare  # word list filters on the judged sample
-python eval/translation_eval.py       # 40 words English -> Chinese
+python eval/translation_eval.py       # the English -> Chinese test set (40 words to start with)
 python eval/agent_eval.py             # 20 requests x 3 runs (about 10 minutes on Ollama)
 ```
 
 The evaluation uses the configured model. Results for a hosted model go to their own files, for example
 `eval/agent/runs_gemini.json`. Run everything from the project root: the scripts read `data/` and `eval/`
 with relative paths.
+
+Found a wrong translation? Add the word to the test set with every translation you would accept; it goes
+into the group `reported`, which the translation summary shows on its own:
+
+```bash
+python eval/add_word.py pitcher 投手 水罐   # existing word: only the new answers are added
+```
 
 ## Learning objectives
 

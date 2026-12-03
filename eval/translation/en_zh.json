@@ -1,5 +1,5 @@
 {
-  "_about": "Stage 1b test set: 40 English words and the Simplified Chinese translations accepted for each. Groups: common (15), intermediate (10), ambiguous (5, several senses, any one sense is accepted), hard (10).",
+  "_about": "Stage 1b test set: English words and the Simplified Chinese translations accepted for each. Groups: common, intermediate, ambiguous (several senses, any one sense is accepted), hard (the first 40 words), and reported (words a real run translated wrongly). Add words with eval/add_word.py.",
   "words": {
     "apple":       {"group": "common", "accept": ["苹果"]},
     "water":       {"group": "common", "accept": ["水"]},
