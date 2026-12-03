@@ -1,0 +1,67 @@
+"""Tests for agent/models.py: which model class each setting creates. No model is called."""
+import pytest
+from langchain_ollama import ChatOllama
+from langchain_openai import ChatOpenAI
+
+from agent import models
+
+
+@pytest.fixture(autouse=True)
+def clean_env(monkeypatch):
+    for name in ("MODEL_PROVIDER", "MODEL_NAME", "AGENT_MODEL", "MODEL_API_KEY", "MODEL_BASE_URL", "MODEL_RPM"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(models, "_rate_limiter", None)
+
+
+def test_default_is_local_ollama_qwen3():
+    model = models.chat_model()
+    assert isinstance(model, ChatOllama)
+    assert model.model == "qwen3:8b"
+    assert models.describe() == "ollama:qwen3:8b"
+
+
+def test_old_agent_model_variable_still_works(monkeypatch):
+    monkeypatch.setenv("AGENT_MODEL", "llama3.1:8b")
+    assert models.chat_model().model == "llama3.1:8b"
+
+
+def test_gemini_uses_the_openai_compatible_endpoint(monkeypatch):
+    monkeypatch.setenv("MODEL_PROVIDER", "Gemini")
+    monkeypatch.setenv("MODEL_NAME", "gemini-flash-test")
+    monkeypatch.setenv("MODEL_API_KEY", "test-key")
+    model = models.chat_model(temperature=0)
+    assert isinstance(model, ChatOpenAI)
+    assert model.model_name == "gemini-flash-test"
+    assert model.openai_api_base == models.GEMINI_BASE_URL
+    assert model.temperature == 0
+
+
+def test_base_url_can_point_to_another_compatible_api(monkeypatch):
+    monkeypatch.setenv("MODEL_PROVIDER", "openai")
+    monkeypatch.setenv("MODEL_NAME", "some-model")
+    monkeypatch.setenv("MODEL_API_KEY", "test-key")
+    monkeypatch.setenv("MODEL_BASE_URL", "https://example.test/v1")
+    assert models.chat_model().openai_api_base == "https://example.test/v1"
+
+
+@pytest.mark.parametrize("missing", ["MODEL_NAME", "MODEL_API_KEY"])
+def test_hosted_model_needs_a_name_and_a_key(monkeypatch, missing):
+    monkeypatch.setenv("MODEL_PROVIDER", "gemini")
+    monkeypatch.setenv("MODEL_NAME", "gemini-flash-test")
+    monkeypatch.setenv("MODEL_API_KEY", "test-key")
+    monkeypatch.delenv(missing)
+    with pytest.raises(RuntimeError, match=missing):
+        models.chat_model()
+
+
+def test_unknown_provider_is_an_error(monkeypatch):
+    monkeypatch.setenv("MODEL_PROVIDER", "cohere")
+    with pytest.raises(RuntimeError, match="Unknown MODEL_PROVIDER"):
+        models.chat_model()
+
+
+def test_rpm_creates_one_shared_rate_limiter(monkeypatch):
+    monkeypatch.setenv("MODEL_RPM", "10")
+    first, second = models.chat_model(), models.chat_model()
+    assert first.rate_limiter is not None
+    assert first.rate_limiter is second.rate_limiter

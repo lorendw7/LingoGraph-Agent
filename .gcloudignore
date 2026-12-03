@@ -1,0 +1,17 @@
+# Files `gcloud run deploy --source .` uploads. Without this file gcloud would use .gitignore, which
+# excludes data/, so the service would have no word lists. Keep it in line with .dockerignore.
+.gcloudignore
+.git
+.gitignore
+.idea
+.vscode
+.env
+.env.*
+!.env.example
+**/__pycache__
+**/*.py[cod]
+.ipynb_checkpoints
+raw-word-lists/
+eval/
+tests/
+*.ipynb

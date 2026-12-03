@@ -1,0 +1,11 @@
+# Runtime for the agent and the HTTP service (service.py, main.py, agent/).
+# Pinned to the versions tested on 2026-12-03. The notebook, the evaluation and the Anki/MCP tools
+# need more packages: see the README.
+fastapi==0.136.3
+uvicorn==0.46.0
+python-dotenv==1.2.2
+langchain-core==1.8.5
+langgraph==1.2.4
+langchain-ollama==1.1.0
+langchain-openai==1.2.2
+openai==2.34.0

@@ -1,0 +1,18 @@
+# Keep the image small and free of secrets: only agent/, main.py, service.py and the cleaned
+# word lists are copied (see Dockerfile).
+.git
+.idea
+.vscode
+.env
+.env.*
+**/__pycache__
+**/*.py[cod]
+.ipynb_checkpoints
+raw-word-lists/
+eval/
+tests/
+*.ipynb
+# Only the cleaned word list of each language is needed.
+data/**
+!data/*/
+!data/*/word-list-cleaned.json

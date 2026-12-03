@@ -44,10 +44,16 @@ words; 28 unit tests. Still open: Spanish word list quality, lower-case names, "
    do not call a real model.
 5. Run the Stage 1 evaluation again and compare.
 
-## Stage 3: Run it as a service in the cloud
+## Stage 3: Run it as a service in the cloud — in progress
 
 An 8B model needs a GPU in the cloud, which is too expensive for this project. So the cloud version
 uses a hosted model API, and the local version keeps Ollama.
+
+Progress (2026-12-03): steps 1, 2, 3 and 5 are done. `agent/models.py` switches between Ollama and
+Google Gemini (free tier, OpenAI-compatible endpoint); `service.py` serves `POST /words`; the Docker
+image works with Ollama on the host. Step 4 is written up in [docs/DEPLOY.md](docs/DEPLOY.md) but not
+deployed. Step 6 waits for a Gemini API key; the evaluation scripts already record the model and the
+tokens per run.
 
 1. Choose the model with an environment variable: Ollama locally, a hosted API in the cloud.
 2. A small FastAPI service, for example `POST /words`: a request in, words and translations out as

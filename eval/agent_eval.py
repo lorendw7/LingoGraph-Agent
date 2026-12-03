@@ -1,10 +1,11 @@
 """Stage 1c: does the agent pick the right tools with the right arguments?
 
-Usage (from the project root, with Ollama running):
-    python eval/agent_eval.py            # run every case 3 times, then summarize
-    python eval/agent_eval.py summary    # summarize the saved runs again
+Usage (from the project root, with the configured model available):
+    python eval/agent_eval.py                        # run every case 3 times, then summarize
+    python eval/agent_eval.py summary [runs file]    # summarize saved runs again
 
-Each run goes through main.build_graph() unchanged. Results are saved to eval/agent/runs.json.
+Each run goes through main.build_graph() unchanged. Results are saved to eval/agent/runs.json for
+Ollama, or eval/agent/runs_<provider>.json for a hosted model (see MODEL_PROVIDER in .env.example).
 """
 import asyncio
 import json
@@ -16,10 +17,27 @@ from pathlib import Path
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 sys.path.insert(0, ".")
+import agent.tool as tool  # noqa: E402
 import main  # noqa: E402
+from agent import models  # noqa: E402
 
 CASES = Path("eval/agent/cases.json")
-OUT = Path("eval/agent/runs.json")
+# Local Ollama runs keep the original file name; a hosted model gets its own, e.g. runs_gemini.json.
+OUT = Path("eval/agent/runs.json" if models.provider() == "ollama" else f"eval/agent/runs_{models.provider()}.json")
+
+
+class TokenCounter:
+    """Wraps the translation tool's model to count its tokens (they are not in the graph messages)."""
+
+    def __init__(self, model):
+        self.model, self.input, self.output = model, 0, 0
+
+    def invoke(self, messages):
+        reply = self.model.invoke(messages)
+        usage = reply.usage_metadata or {}
+        self.input += usage.get("input_tokens", 0)
+        self.output += usage.get("output_tokens", 0)
+        return reply
 RUNS = 3
 WORD_TOOLS = {"get_n_random_words", "get_n_random_words_by_difficulty_level"}
 
@@ -28,6 +46,9 @@ async def run_case(graph, case) -> dict:
     """Run one request; keep the last state even if a tool raises and stops the graph."""
     state = {"messages": []}
     error = None
+    current = tool.translation_model
+    real_model = current.model if isinstance(current, TokenCounter) else current
+    counter = tool.translation_model = TokenCounter(real_model)
     start = time.time()
     try:
         async for state in graph.astream(
@@ -48,7 +69,13 @@ async def run_case(graph, case) -> dict:
         call["output"] = outputs.get(call["id"])
 
     last = state["messages"][-1] if state["messages"] else None
+    usage = [m.usage_metadata or {} for m in state["messages"] if isinstance(m, AIMessage)]
     return {
+        "model": models.describe(),
+        "tokens": {
+            "input": sum(u.get("input_tokens", 0) for u in usage) + counter.input,
+            "output": sum(u.get("output_tokens", 0) for u in usage) + counter.output,
+        },
         "seconds": round(time.time() - start, 1),
         "error": error,
         "calls": calls,
@@ -155,14 +182,18 @@ def summarize(cases, results):
         k = sum(s[key] for _, _, s in rows)
         return f"{k}/{len(rows)} ({k / len(rows):.0%})"
 
-    print(f"\n== {n} runs ({len(cases)} cases x {RUNS})")
+    print(f"\n== {results[0].get('model', 'ollama:qwen3:8b')}: {n} runs ({len(cases)} cases x {RUNS})")
     for key in ("completed", "answered", "right_tool", "right_args", "language_exact", "right_translate", "no_repeats",
                 "all_right"):
         print(f"  {key:<16} {rate(key)}")
     print(f"  tool calls per run: mean {sum(s['tool_calls'] for *_, s in scored) / n:.1f}, "
           f"max {max(s['tool_calls'] for *_, s in scored)}")
-    print(f"  seconds per run: mean {sum(r['seconds'] for _, r, _ in scored) / n:.1f}, "
-          f"max {max(r['seconds'] for _, r, _ in scored)}")
+    times = sorted(r["seconds"] for _, r, _ in scored)
+    print(f"  seconds per run: mean {sum(times) / n:.1f}, median {times[n // 2]}, max {times[-1]}")
+    if "tokens" in results[0]:
+        tin = sum(r["tokens"]["input"] for r in results) / n
+        tout = sum(r["tokens"]["output"] for r in results) / n
+        print(f"  tokens per run (agent + translation): {tin:.0f} input, {tout:.0f} output")
     identity = sum(s["identity"] for *_, s in scored)
     translated = sum(s["translated"] for *_, s in scored)
     missing = sum(s["missing"] for *_, s in scored)

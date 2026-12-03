@@ -3,12 +3,11 @@ import os
 
 from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_mcp_adapters.client import MultiServerMCPClient
-from langchain_ollama import ChatOllama
 from langgraph.errors import GraphRecursionError
 from langgraph.graph import START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 
+from agent.models import chat_model, describe
 from agent.tool import (
     get_n_random_words,
     get_n_random_words_by_difficulty_level,
@@ -17,8 +16,6 @@ from agent.tool import (
 
 load_dotenv()
 
-# The agent model must support tool calling in Ollama.
-AGENT_MODEL = os.getenv("AGENT_MODEL", "qwen3:8b")
 # Path to the built clanki MCP server (build/index.js). Leave unset to run without Anki.
 CLANKI_JS = os.getenv("CLANKI_JS")
 # Most steps in the graph (each model turn and each tool call is one step). A word + translate request
@@ -64,6 +61,9 @@ async def load_tools():
         print("CLANKI_JS not set or not found: running without Anki tools.")
         return LOCAL_TOOLS
 
+    # Imported here so the cloud service does not need the MCP packages.
+    from langchain_mcp_adapters.client import MultiServerMCPClient
+
     client = MultiServerMCPClient(
         {
             "clanki": {
@@ -79,7 +79,9 @@ async def load_tools():
 
 async def build_graph():
     tools = await load_tools()
-    llm_with_tools = ChatOllama(model=AGENT_MODEL, temperature=0, reasoning=True).bind_tools(tools)
+    # The model (agent/models.py, MODEL_PROVIDER / MODEL_NAME) must support tool calling.
+    print(f"Model: {describe()}")
+    llm_with_tools = chat_model(temperature=0, reasoning=True).bind_tools(tools)
 
     def assistant(state: MessagesState):
         response = llm_with_tools.invoke([SystemMessage(content=SYSTEM_PROMPT)] + state["messages"])

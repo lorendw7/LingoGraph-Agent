@@ -5,17 +5,16 @@ from pathlib import Path
 
 from langchain_core.messages import HumanMessage
 from langchain_core.tools import tool
-from langchain_ollama import ChatOllama
+
+from agent.models import chat_model
 
 DATA_DIR = Path("data")
 WORD_LIST_FILE = "word-list-cleaned.json"
 DIFFICULTY_LEVELS = ("beginner", "intermediate", "advanced")
 
-translation_model = ChatOllama(
-    model="qwen3:8b",
-    temperature=0,  # Stage 1: same accuracy as 0.7, and the answers are repeatable
-    reasoning=False,  # qwen3 thinks by default; skip it so the reply is plain JSON
-)
+# Temperature 0: same accuracy as 0.7 in Stage 1, and the answers are repeatable.
+# reasoning=False: qwen3 on Ollama thinks by default; skip it so the reply is plain JSON.
+translation_model = chat_model(temperature=0, reasoning=False)
 
 
 # ---------------------------------------------------------------------------

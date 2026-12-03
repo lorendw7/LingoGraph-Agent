@@ -1,11 +1,13 @@
 """Stage 1b: how good is translate_words, English -> Simplified Chinese?
 
-Usage (from the project root, with Ollama running):
+Usage (from the project root, with the configured model available):
     python eval/translation_eval.py
+    python eval/translation_eval.py summary [runs file]
 
 Runs the 40-word test set through agent.tool.translate_words in batches of 10 (the size the agent
-uses), 3 runs at temperature 0.7 (the current setting) and 3 runs at temperature 0. Writes every
-answer to eval/translation/runs.json and prints the summary.
+uses), 3 runs at temperature 0.7 (the Stage 1 setting) and 3 runs at temperature 0 (the current one). Writes every
+answer to eval/translation/runs.json (runs_<provider>.json for a hosted model) and prints the
+summary.
 """
 import json
 import re
@@ -13,17 +15,18 @@ import sys
 import time
 from pathlib import Path
 
-from langchain_ollama import ChatOllama
 
 sys.path.insert(0, ".")
 import agent.tool as tool  # noqa: E402
+from agent import models  # noqa: E402
 
 TEST_SET = Path("eval/translation/en_zh.json")
-OUT = Path("eval/translation/runs.json")
+# Local Ollama runs keep the original file name; a hosted model gets its own, e.g. runs_gemini.json.
+OUT = Path("eval/translation/runs.json" if models.provider() == "ollama"
+           else f"eval/translation/runs_{models.provider()}.json")
 RUNS = 3
 BATCH = 10
 TEMPERATURES = [0.7, 0.0]
-MODEL_NAME = tool.translation_model.model
 SPLIT = re.compile(r"[，,、/；;（）()\s]+")
 
 
@@ -31,12 +34,16 @@ class RecordingModel:
     """Wraps the real model so we can see the raw reply that translate_words parsed."""
 
     def __init__(self, temperature: float):
-        self.model = ChatOllama(model=MODEL_NAME, temperature=temperature, reasoning=False)
+        self.model = models.chat_model(temperature=temperature, reasoning=False)
         self.raw = []
+        self.tokens = {"input": 0, "output": 0}
 
     def invoke(self, messages):
         reply = self.model.invoke(messages)
         self.raw.append(reply.content)
+        usage = reply.usage_metadata or {}
+        self.tokens["input"] += usage.get("input_tokens", 0)
+        self.tokens["output"] += usage.get("output_tokens", 0)
         return reply
 
 
@@ -76,6 +83,8 @@ def main():
                 "temperature": temperature,
                 "run": run,
                 "seconds": round(time.time() - start, 1),
+                "model": models.describe(),
+                "tokens": recorder.tokens,
                 "raw_replies": recorder.raw,
                 "answers": answers,
             })
@@ -95,7 +104,13 @@ def summarize(words, results):
         missing = sum(r["answers"][w] is None for r in runs for w in words)
         replies = [raw for r in runs for raw in r["raw_replies"]]
         strict_fail = sum(not parses_as_json(raw) for raw in replies)
-        print(f"\n== temperature {temperature} ({len(runs)} runs, {n_words} translations, {len(replies)} model calls)")
+        print(f"\n== {runs[0].get('model', 'ollama:qwen3:8b')}, temperature {temperature} "
+              f"({len(runs)} runs, {n_words} translations, {len(replies)} model calls)")
+        if runs[0].get("tokens"):
+            tin = sum(r["tokens"]["input"] for r in runs) / len(runs)
+            tout = sum(r["tokens"]["output"] for r in runs) / len(runs)
+            secs = sum(r["seconds"] for r in runs) / len(runs)
+            print(f"per run of 40 words: {secs:.1f} s, {tin:.0f} input + {tout:.0f} output tokens")
         print(f"accuracy {correct}/{n_words} ({correct / n_words:.0%}); original word returned {identity}; "
               f"marked missing {missing}; "
               f"replies that are not plain JSON {strict_fail}/{len(replies)}")
