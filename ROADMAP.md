@@ -70,7 +70,8 @@ Flash models answered "high demand" on the free tier.
 
 ## Stage 4: Keep improving
 
-- GitHub Actions runs the unit tests and a small part of the evaluation on every push.
+- GitHub Actions runs the unit tests on every push — done (2026-12-03). Still open: a small part of
+  the evaluation in CI, which needs a Gemini key as a repository secret.
 - Log each request: the tools called, the number of steps, the time and the tokens used.
 - Every wrong translation I find becomes a new test case.
 - Use a lower thinking level for `translate_words` on Gemini: thinking is most of its tokens and time.

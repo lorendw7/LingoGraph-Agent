@@ -1,0 +1,35 @@
+# Runs the unit tests on every push and pull request to main.
+# The tests need no model, no API key and no data/ folder (they use fake models and temporary word
+# lists), so this workflow uses no secrets.
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:  # a "Run workflow" button on the Actions page
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"  # the same as the Docker image
+          cache: pip
+          cache-dependency-path: requirements-service.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-service.txt pytest==9.2.0
+
+      - name: Run the unit tests
+        run: python -m pytest -q

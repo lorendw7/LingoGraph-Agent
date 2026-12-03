@@ -1,5 +1,7 @@
 # LingoGraph Agent
 
+[![tests](https://github.com/lorendw7/LingoGraph-Agent/actions/workflows/tests.yml/badge.svg)](https://github.com/lorendw7/LingoGraph-Agent/actions/workflows/tests.yml)
+
 A small language-learning agent. I built it by following the free JetBrains course
 [AI Agent Course – Build a Language-Learning Agent with OpenAI, LangGraph, Ollama & MCP](https://www.youtube.com/watch?v=j4sNAwrx3kc)
 by Jodie Burchell ([t-redactyl](https://github.com/t-redactyl)).
@@ -29,7 +31,8 @@ command line (`main.py`) or as an HTTP service (`service.py`, `POST /words`).
 
 - **Works:** `python main.py` runs the example request end to end with `qwen3:8b` on Ollama, without the Anki tools, in about 10 seconds on my machine.
 - **Measured:** in 20 test requests × 3 runs the agent picks the right tool and arguments and finishes with an answer every time, including unknown languages and impossible numbers of words. See [eval/RESULTS.md](eval/RESULTS.md).
-- **Tested:** 49 unit tests for the tools, the model switch and the service (`python -m pytest`).
+- **Tested:** 50 unit tests for the tools, the model switch and the service (`python -m pytest`). GitHub
+  Actions runs them on every push ([.github/workflows/tests.yml](.github/workflows/tests.yml)).
 - **Service:** `service.py` answers `POST /words` with the words, translations, tool calls, steps and time.
   It runs in Docker (checked on Linux) with Ollama on the host. See [docs/DEPLOY.md](docs/DEPLOY.md).
 - **Hosted model:** set `MODEL_PROVIDER=gemini` to use the Google Gemini free tier instead of Ollama.
@@ -72,6 +75,7 @@ LingoGraph-Agent/
 ├── .env.example            # Every setting, with comments
 ├── docs/DEPLOY.md          # Running the service locally, in Docker and on Cloud Run
 ├── tests/                  # pytest unit tests (no model needed)
+├── .github/workflows/      # GitHub Actions: the unit tests on every push
 ├── eval/                   # Evaluation scripts, test sets and RESULTS.md
 ├── clean-word-list.ipynb   # Notebook that builds the cleaned word lists
 ├── raw-word-lists/         # Raw per-language word lists (not tracked in git, see below)
