@@ -172,6 +172,41 @@ service or an API gateway with rate limiting.
 After a quiet period the first request waits a few extra seconds for a cold start
 (`--min-instances 0`).
 
+### Request logs
+
+Every `POST /words` writes one JSON line to stdout (`log_request` in `service.py`). Cloud Run stores it as
+a structured log entry: `severity` becomes the entry's level (INFO for 200, WARNING for 422, ERROR for
+503) and every other field can be filtered. A real entry:
+
+```json
+{"message": "POST /words 200 in 13.68s, 3 steps", "request": "Get 5 words in French.",
+ "model": "gemini:gemini-2.5-flash", "status": 200, "seconds": 13.68, "steps": 3,
+ "tools": ["get_n_random_words"], "tool_errors": 1, "words": 0, "missing": 0,
+ "tokens": {"input": 1757, "output": 60}}
+```
+
+`tokens` covers every model call of the request, including the one inside `translate_words`. A failed
+request has `error` (the exception type) instead of `steps` and the tool fields; the provider's own
+message is in the ERROR entry just before it.
+
+In the Cloud Console: Cloud Run → `lingograph-agent` → Logs, or Logs Explorer with a filter such as
+`jsonPayload.status = 503`. From the command line (tested in PowerShell; **put spaces around `>` and `<`**,
+or Windows reads them as a file redirect):
+
+```bash
+# The last 10 requests as a table
+gcloud logging read 'resource.type = "cloud_run_revision" AND resource.labels.service_name = "lingograph-agent" AND jsonPayload.status = 200' \
+  --limit 10 --format="table(timestamp, severity, jsonPayload.seconds, jsonPayload.steps, jsonPayload.tokens.input, jsonPayload.tokens.output, jsonPayload.tool_errors, jsonPayload.request)"
+
+# Failed requests, and expensive ones
+gcloud logging read 'resource.type = "cloud_run_revision" AND jsonPayload.status = 503' --limit 10
+gcloud logging read 'resource.type = "cloud_run_revision" AND jsonPayload.tokens.output > 2000' \
+  --limit 10 --format="value(jsonPayload.message, jsonPayload.tokens.output)"
+```
+
+The service runs on your own data only, so the request text is logged (cut to 200 characters). Logs are
+kept 30 days.
+
 Why these settings:
 
 - `--min-instances 0`: no cost while idle; the first request after a pause waits for a cold start.

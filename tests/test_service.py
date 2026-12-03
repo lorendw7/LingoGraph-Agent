@@ -4,6 +4,7 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langchain_core.outputs import ChatGeneration, LLMResult
 from langgraph.errors import GraphRecursionError
 
 import main
@@ -22,14 +23,28 @@ def tool_result(call_id, name, content):
 
 
 class FakeGraph:
-    def __init__(self, messages=None, error=None):
-        self.messages, self.error, self.requests = messages, error, []
+    """Returns fixed messages. `usage` fakes model calls: (model name, input tokens, output tokens),
+    reported to the request's callbacks the way a real chat model reports them."""
 
-    async def ainvoke(self, state):
+    def __init__(self, messages=None, error=None, usage=()):
+        self.messages, self.error, self.usage, self.requests = messages, error, usage, []
+
+    async def ainvoke(self, state, config=None):
         self.requests.append(state["messages"][0].content)
+        for model_name, tokens_in, tokens_out in self.usage:
+            message = AIMessage(content="", response_metadata={"model_name": model_name}, usage_metadata={
+                "input_tokens": tokens_in, "output_tokens": tokens_out, "total_tokens": tokens_in + tokens_out})
+            for callback in (config or {}).get("callbacks", []):
+                callback.on_llm_end(LLMResult(generations=[[ChatGeneration(message=message)]]))
         if self.error:
             raise self.error
         return {"messages": [state["messages"][0], *self.messages]}
+
+
+def last_log_line(capsys) -> dict:
+    """The JSON line service.log_request printed last."""
+    lines = [line for line in capsys.readouterr().out.splitlines() if line.startswith("{")]
+    return json.loads(lines[-1])
 
 
 @pytest.fixture
@@ -122,3 +137,41 @@ def test_health_lists_model_and_languages(client_with, monkeypatch):
     assert body["status"] == "ok"
     assert body["languages"] == ["English", "Spanish"]
     assert body["model"]
+
+
+def test_each_request_writes_one_json_log_line(client_with, capsys):
+    # Two model calls: the agent's and the one inside translate_words; both count.
+    graph = FakeGraph(WORDS_AND_TRANSLATION, usage=[("agent-model", 1000, 200), ("agent-model", 1200, 300),
+                                                    ("translation-model", 400, 100)])
+    with client_with(graph) as client:
+        client.post("/words", json={"request": "Get 2 easy Spanish words in English."})
+
+    record = last_log_line(capsys)
+    assert record["severity"] == "INFO"
+    assert record["message"].startswith("POST /words 200 in ") and record["message"].endswith(", 5 steps")
+    assert record["request"] == "Get 2 easy Spanish words in English."
+    assert record["status"] == 200 and record["steps"] == 5
+    assert record["tools"] == ["get_n_random_words_by_difficulty_level", "translate_words"]
+    assert record["tool_errors"] == 0 and record["words"] == 2 and record["missing"] == 1
+    assert record["tokens"] == {"input": 2600, "output": 600}
+    assert "error" not in record
+
+
+def test_long_requests_are_cut_in_the_log(client_with, capsys):
+    with client_with(FakeGraph([ai("ok")])) as client:
+        client.post("/words", json={"request": "x" * 500})
+    assert len(last_log_line(capsys)["request"]) == 200
+
+
+@pytest.mark.parametrize("error, status, severity", [
+    (ConnectionError("model is under high demand"), 503, "ERROR"),
+    (GraphRecursionError("too many steps"), 422, "WARNING"),
+])
+def test_failed_requests_are_logged_with_the_error(client_with, capsys, error, status, severity):
+    with client_with(FakeGraph(error=error, usage=[("m", 50, 5)])) as client:
+        client.post("/words", json={"request": "Get 5 words."})
+    record = last_log_line(capsys)
+    assert record["status"] == status and record["severity"] == severity
+    assert record["error"] == type(error).__name__
+    assert record["tokens"] == {"input": 50, "output": 5}  # tokens spent before the failure still count
+    assert "steps" not in record

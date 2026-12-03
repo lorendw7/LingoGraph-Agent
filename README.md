@@ -31,7 +31,7 @@ command line (`main.py`) or as an HTTP service (`service.py`, `POST /words`).
 
 - **Works:** `python main.py` runs the example request end to end with `qwen3:8b` on Ollama, without the Anki tools, in about 10 seconds on my machine.
 - **Measured:** in 20 test requests × 3 runs the agent picks the right tool and arguments and finishes with an answer every time, including unknown languages and impossible numbers of words. See [eval/RESULTS.md](eval/RESULTS.md).
-- **Tested:** 50 unit tests for the tools, the model switch and the service (`python -m pytest`). GitHub
+- **Tested:** 54 unit tests for the tools, the model switch and the service (`python -m pytest`). GitHub
   Actions runs them on every push ([.github/workflows/tests.yml](.github/workflows/tests.yml)).
 - **Service:** `service.py` answers `POST /words` with the words, translations, tool calls, steps and time.
   It runs in Docker (checked on Linux) with Ollama on the host. See [docs/DEPLOY.md](docs/DEPLOY.md).
@@ -40,7 +40,8 @@ command line (`main.py`) or as an HTTP service (`service.py`, `POST /words`).
   twice as slow, and would cost about $0.009 per request on the paid tier. See [eval/RESULTS.md](eval/RESULTS.md).
 - **Deployed:** a private Cloud Run service in Tokyo that only the owner's Google account can call. It
   runs `gemini-2.5-flash`, because the Gemini 3 Flash models were overloaded on the free tier on deploy
-  day. See [docs/DEPLOY.md](docs/DEPLOY.md).
+  day. Each request writes one structured log line (tools, steps, time, tokens) that can be filtered in
+  Cloud Logging. See [docs/DEPLOY.md](docs/DEPLOY.md).
 - **Not tested yet:** the Anki tools through MCP.
 - Only the English and Spanish word lists are built.
 

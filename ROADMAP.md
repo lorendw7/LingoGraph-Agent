@@ -72,7 +72,8 @@ Flash models answered "high demand" on the free tier.
 
 - GitHub Actions runs the unit tests on every push — done (2026-12-03). Still open: a small part of
   the evaluation in CI, which needs a Gemini key as a repository secret.
-- Log each request: the tools called, the number of steps, the time and the tokens used.
+- Log each request: the tools called, the number of steps, the time and the tokens used — done
+  (2026-12-03): one JSON line per request, structured in Cloud Logging ([docs/DEPLOY.md](docs/DEPLOY.md#request-logs)).
 - Every wrong translation I find becomes a new test case.
 - Use a lower thinking level for `translate_words` on Gemini: thinking is most of its tokens and time.
 - Maybe later: a small React page for the service.
