@@ -9,6 +9,7 @@ Ollama, or eval/agent/runs_<provider>.json for a hosted model (see MODEL_PROVIDE
 """
 import asyncio
 import json
+import os
 import sys
 import time
 from collections import defaultdict
@@ -24,7 +25,8 @@ from rate_wait import WaitClock  # noqa: E402  (eval/rate_wait.py)
 
 CASES = Path("eval/agent/cases.json")
 # Local Ollama runs keep the original file name; a hosted model gets its own, e.g. runs_gemini.json.
-OUT = Path("eval/agent/runs.json" if models.provider() == "ollama" else f"eval/agent/runs_{models.provider()}.json")
+OUT = Path(os.getenv("EVAL_OUT")  # e.g. to keep runs of two settings apart
+           or ("eval/agent/runs.json" if models.provider() == "ollama" else f"eval/agent/runs_{models.provider()}.json"))
 
 
 class TokenCounter:

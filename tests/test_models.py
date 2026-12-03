@@ -46,6 +46,23 @@ def test_gemini_2_keeps_the_temperature_asked_for(monkeypatch):
     assert model.temperature == 0
 
 
+@pytest.mark.parametrize("name, reasoning, budget, level", [
+    ("gemini-3.8-flash", False, None, "minimal"),
+    ("gemini-3.1-pro-preview", False, None, "low"),
+    ("gemini-3.5-flash-lite", False, None, "minimal"),
+    ("gemini-2.5-flash", False, None, None),  # served by gemini-3.5-flash-lite, which ignores it
+    ("gemini-3.8-flash", True, None, None),   # the agent keeps the model's default
+    ("gemini-2.5-flash", None, None, None),
+])
+def test_reasoning_false_asks_gemini_for_the_least_thinking(monkeypatch, name, reasoning, budget, level):
+    monkeypatch.setenv("MODEL_PROVIDER", "gemini")
+    monkeypatch.setenv("MODEL_NAME", name)
+    monkeypatch.setenv("MODEL_API_KEY", "test-key")
+    model = models.chat_model(temperature=0, reasoning=reasoning)
+    assert model.thinking_budget == budget
+    assert model.reasoning_effort == level
+
+
 def test_gemini_with_a_base_url_uses_the_openai_compatible_client(monkeypatch):
     monkeypatch.setenv("MODEL_PROVIDER", "gemini")
     monkeypatch.setenv("MODEL_NAME", "gemini-2.5-flash")

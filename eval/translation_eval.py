@@ -7,9 +7,10 @@ Usage (from the project root, with the configured model available):
 Runs the 40-word test set through agent.tool.translate_words in batches of 10 (the size the agent
 uses), 3 runs at temperature 0.7 (the Stage 1 setting) and 3 runs at temperature 0 (the current one). Writes every
 answer to eval/translation/runs.json (runs_<provider>.json for a hosted model) and prints the
-summary.
+summary. Set EVAL_OUT to write somewhere else, e.g. to keep runs of two settings apart.
 """
 import json
+import os
 import re
 import sys
 import time
@@ -23,12 +24,13 @@ from rate_wait import WaitClock  # noqa: E402  (eval/rate_wait.py)
 
 TEST_SET = Path("eval/translation/en_zh.json")
 # Local Ollama runs keep the original file name; a hosted model gets its own, e.g. runs_gemini.json.
-OUT = Path("eval/translation/runs.json" if models.provider() == "ollama"
-           else f"eval/translation/runs_{models.provider()}.json")
+OUT = Path(os.getenv("EVAL_OUT") or ("eval/translation/runs.json" if models.provider() == "ollama"
+                                     else f"eval/translation/runs_{models.provider()}.json"))
 RUNS = 3
 BATCH = 10
-# Gemini 3 keeps its default temperature (see agent/models.py), so it gets one group, labelled None.
-TEMPERATURES = [None] if models.provider() == "gemini" else [0.7, 0.0]
+# Hosted models get one group at the tool's own temperature, 0. Gemini 3 ignores it and keeps its
+# default (see agent/models.py); the results record the temperature the model really used (None there).
+TEMPERATURES = [0.7, 0.0] if models.provider() == "ollama" else [0.0]
 SPLIT = re.compile(r"[，,、/；;（）()\s]+")
 
 
@@ -84,7 +86,9 @@ def main():
                 )
                 answers.update({t["source"]: t["target"] for t in out["translations"]})
             results.append({
-                "temperature": temperature,
+                "temperature": getattr(recorder.model, "temperature", temperature),  # what the model used
+                # Gemini's thinking settings (None = the model's default); Ollama has neither.
+                "thinking": {key: getattr(recorder.model, key, None) for key in ("thinking_budget", "reasoning_effort")},
                 "run": run,
                 "seconds": round(time.time() - start, 1),
                 "rate_limit_wait": clock.take(),  # included in seconds
@@ -109,7 +113,9 @@ def summarize(words, results):
         missing = sum(r["answers"][w] is None for r in runs for w in words)
         replies = [raw for r in runs for raw in r["raw_replies"]]
         strict_fail = sum(not parses_as_json(raw) for raw in replies)
-        print(f"\n== {runs[0].get('model', 'ollama:qwen3:8b')}, temperature {temperature} "
+        thinking = {k: v for k, v in (runs[0].get("thinking") or {}).items() if v is not None}
+        print(f"\n== {runs[0].get('model', 'ollama:qwen3:8b')}, temperature {temperature}"
+              f"{', thinking ' + str(thinking) if thinking else ''} "
               f"({len(runs)} runs, {n_words} translations, {len(replies)} model calls)")
         if runs[0].get("tokens"):
             tin = sum(r["tokens"]["input"] for r in runs) / len(runs)

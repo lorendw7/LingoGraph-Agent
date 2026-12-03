@@ -55,8 +55,8 @@ image works with Ollama on the host and with Gemini. Step 6: both models get 60/
 Gemini is about twice as slow and would cost about $0.009 per request on the paid tier
 ([eval/RESULTS.md](eval/RESULTS.md#stage-3-local-model-vs-gemini)). Step 4: the service runs on Cloud Run
 in Tokyo, private (only the owner can call it), with the key in Secret Manager, 0 minimum instances and
-a budget alert ([docs/DEPLOY.md](docs/DEPLOY.md)). It uses `gemini-2.5-flash`: on deploy day the Gemini 3
-Flash models answered "high demand" on the free tier.
+a budget alert ([docs/DEPLOY.md](docs/DEPLOY.md)). It uses `gemini-3.5-flash-lite`: on deploy day
+`gemini-3.8-flash` answered "high demand" on the free tier.
 
 1. Choose the model with an environment variable: Ollama locally, a hosted API in the cloud.
 2. A small FastAPI service, for example `POST /words`: a request in, words and translations out as
@@ -75,5 +75,8 @@ Flash models answered "high demand" on the free tier.
 - Log each request: the tools called, the number of steps, the time and the tokens used — done
   (2026-12-03): one JSON line per request, structured in Cloud Logging ([docs/DEPLOY.md](docs/DEPLOY.md#request-logs)).
 - Every wrong translation I find becomes a new test case.
-- Use a lower thinking level for `translate_words` on Gemini: thinking is most of its tokens and time.
+- Use a lower thinking level for `translate_words` on Gemini — code done (2026-12-03): Gemini 3 gets
+  thinking level "minimal" (Flash) or "low" for translation. On the deployed `gemini-3.5-flash-lite` it
+  changes nothing (it already thinks minimally). Still open: measure it on `gemini-3.8-flash`, whose free
+  quota was used up that day ([eval/RESULTS.md](eval/RESULTS.md#stage-4-less-thinking-for-translation)).
 - Maybe later: a small React page for the service.

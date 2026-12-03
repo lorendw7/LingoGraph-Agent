@@ -1,8 +1,33 @@
 # Evaluation results
 
+- [Stage 4: less thinking for translation](#stage-4-less-thinking-for-translation) (2026-12-03)
 - [Stage 3: local model vs Gemini](#stage-3-local-model-vs-gemini) (2026-12-03)
 - [Stage 2: after the fixes](#stage-2-after-the-fixes) (2026-12-03)
 - [Stage 1: measuring the agent](#stage-1-measuring-the-agent) (2026-12-03)
+
+## Stage 4: less thinking for translation
+
+Stage 3 found that thinking was most of Gemini 3's cost when translating: 2,717 output tokens for 40
+words, of which about 500 are the visible JSON. `translate_words` calls the model with `reasoning=False`;
+for Gemini 3 and later this now means thinking level `minimal` (Flash) or `low` (Pro).
+
+Measured on 2026-12-03 with the translation test set (40 words × 3 runs, temperature 0):
+
+| Model name sent | Thinking | Accepted | Output tokens per 40 words | Time per 40 words |
+| --- | --- | --- | --- | --- |
+| `gemini-2.5-flash` | default | 120/120 | 512 | 26.1 s (11.0 s rate-limit waits) |
+| `gemini-2.5-flash` | `thinking_budget=0` | 120/120 | 548 | 29.7 s (9.0 s rate-limit waits) |
+| `gemini-3.8-flash` (Stage 3) | default | 120/120 | 2,717 | 31.2 s |
+| `gemini-3.8-flash` | `minimal` | not measured: "high demand", then the free daily quota was used up | | |
+
+- **No difference on `gemini-2.5-flash`, and the reason is that it is not 2.5 any more.** The client
+  warned: "'gemini-2.5-flash' is served by 'gemini-3.5-flash-lite', which does not accept
+  thinking_budget=0", and that it ignores the temperature too. That model already thinks minimally, so
+  its output tokens are just the JSON. The code therefore sets thinking only for Gemini 3 names, and
+  the service now uses the real name, `gemini-3.5-flash-lite`.
+- The saving should show on `gemini-3.8-flash`, which thinks a lot by default. That measurement is
+  still open (`EVAL_OUT=eval/translation/runs_gemini-3.8-flash_minimal.json python eval/translation_eval.py`
+  with `MODEL_NAME=gemini-3.8-flash`). Raw runs: `translation/runs_gemini-2.5-flash_*.json`.
 
 ## Stage 3: local model vs Gemini
 
@@ -55,8 +80,9 @@ What this shows:
 Conclusion: keep Ollama for development and the evaluation (faster, free, same accuracy) and use Gemini
 where there is no GPU, such as Cloud Run.
 
-The deployed service runs `gemini-2.5-flash`, which this comparison did not measure: on deploy day the
-free tier answered "high demand" for `gemini-3.8-flash` (see [docs/DEPLOY.md](../docs/DEPLOY.md)).
+The deployed service runs `gemini-3.5-flash-lite`, which this comparison did not measure: on deploy day
+the free tier answered "high demand" for `gemini-3.8-flash` (see [docs/DEPLOY.md](../docs/DEPLOY.md) and
+Stage 4 below).
 
 ## Stage 2: after the fixes
 

@@ -106,13 +106,15 @@ gcloud secrets add-iam-policy-binding gemini-api-key \
 gcloud run deploy lingograph-agent --source . --region "$REGION" \
   --min-instances 0 --max-instances 1 --memory 512Mi --timeout 120 \
   --no-allow-unauthenticated \
-  --set-env-vars MODEL_PROVIDER=gemini,MODEL_NAME=gemini-2.5-flash,MODEL_RPM=10 \
+  --set-env-vars MODEL_PROVIDER=gemini,MODEL_NAME=gemini-3.5-flash-lite,MODEL_RPM=10 \
   --set-secrets MODEL_API_KEY=gemini-api-key:latest
 
 # Which model: the evaluation measured gemini-3.8-flash, but on 2026-12-03 the free tier answered
 # "This model is currently experiencing high demand" for it (gemini-3.5-flash timed out), while
-# gemini-2.5-flash answered at once. The agent works with 2.5 (temperature 0), but it is not in the
-# measured comparison. To switch later without rebuilding:
+# gemini-3.5-flash-lite answered at once. (The name gemini-2.5-flash works too, but the API serves it
+# with gemini-3.5-flash-lite and ignores its temperature and thinking settings, so use the real name.)
+# The agent works with it (all translations accepted in the translation eval), but the agent eval has
+# not been run on it. To switch later without rebuilding:
 #   gcloud run services update lingograph-agent --region "$REGION" --update-env-vars MODEL_NAME=gemini-3.8-flash
 # The service logs the provider's error message (Cloud Run -> lingograph-agent -> Logs) when it answers 503.
 
@@ -180,7 +182,7 @@ a structured log entry: `severity` becomes the entry's level (INFO for 200, WARN
 
 ```json
 {"message": "POST /words 200 in 13.68s, 3 steps", "request": "Get 5 words in French.",
- "model": "gemini:gemini-2.5-flash", "status": 200, "seconds": 13.68, "steps": 3,
+ "model": "gemini:gemini-3.5-flash-lite", "status": 200, "seconds": 13.68, "steps": 3,
  "tools": ["get_n_random_words"], "tool_errors": 1, "words": 0, "missing": 0,
  "tokens": {"input": 1757, "output": 60}}
 ```

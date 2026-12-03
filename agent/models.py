@@ -63,8 +63,10 @@ def chat_model(temperature: float = 0, reasoning: bool | None = None) -> BaseCha
 
     :param temperature: ignored by Gemini 3 and later, which keep the API default, because Google
         advises against lowering it (it can make the model loop).
-    :param reasoning: Ollama only. qwen3 "thinks" before answering; False skips it, True keeps the
-        thinking out of the reply text. Hosted models ignore it.
+    :param reasoning: False asks for the least thinking, for simple tasks such as translate_words.
+        Ollama: qwen3 skips thinking (True keeps the thinking out of the reply text). Gemini 3 and
+        later: thinking level "minimal" (Flash) or "low" (others). True or None keep the model's
+        default. Older Gemini names and the openai provider ignore it.
     """
     name = provider()
     if name == "ollama":
@@ -87,9 +89,16 @@ def chat_model(temperature: float = 0, reasoning: bool | None = None) -> BaseCha
         # Gemini 3 and later keep the API default temperature (Google advises against lowering it);
         # older models such as gemini-2.5-flash use the temperature asked for, like Ollama.
         gemini_3_or_later = re.match(r"(models/)?gemini-([3-9]|\d\d)", model_name()) is not None
+        # Thinking was most of Gemini 3's output tokens when translating (eval/RESULTS.md, Stage 3).
+        # Pro models cannot go below "low". Older names are left alone: the Gemini API now serves
+        # gemini-2.5-flash with gemini-3.5-flash-lite, which ignores thinking_budget and temperature.
+        thinking = {}
+        if reasoning is False and gemini_3_or_later:
+            thinking = {"thinking_level": "minimal" if "flash" in model_name() else "low"}
         return ChatGoogleGenerativeAI(
             model=model_name(),
             **({} if gemini_3_or_later else {"temperature": temperature}),
+            **thinking,
             api_key=api_key,
             max_retries=6,  # backs off and retries on 429 (free-tier rate limits) and 5xx
             timeout=60,
