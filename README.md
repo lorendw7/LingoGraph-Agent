@@ -51,12 +51,15 @@ languages you need) and place the folders under `raw-word-lists/` to reproduce t
 ### 1. Install dependencies
 
 ```bash
-pip install pandas spacy spacy-transformers wordfreq langchain langchain-core langchain-ollama langgraph
+pip install pandas spacy spacy-transformers wordfreq langchain langchain-core langchain-ollama langchain-mcp-adapters langgraph
 ```
 
 `langchain-ollama` 1.x needs `langchain-core` 1.x. If importing it fails with
 `cannot import name 'content' from 'langchain_core.messages'`, upgrade the core package:
 `pip install -U langchain-core`.
+
+For MCP, use `langchain-mcp-adapters` (`MultiServerMCPClient`). The older `langchain-mcp` package
+requires `langchain-core` 0.3 and conflicts with the versions above, so uninstall it if present.
 
 ### 2. Download the spaCy models
 
@@ -81,10 +84,10 @@ The transformer models are slow on the full lists (hundreds of thousands of word
 
 ### 4. Run the translation model
 
-`translate_words` in `agent/tool.py` calls a local Ollama model (`llama3.2:3b`):
+`translate_words` in `agent/tool.py` calls a local Ollama model (`qwen2.5vl:7b`):
 
 ```bash
-ollama pull llama3.2:3b
+ollama pull qwen2.5vl:7b
 ```
 
 ## 📈 Learning Objectives

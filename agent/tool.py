@@ -7,7 +7,7 @@ from langchain_ollama import ChatOllama
 from langchain_core.messages import HumanMessage
 
 translation_model = ChatOllama(
-    model="llama3.2:3b",
+    model="qwen2.5vl:7b",
     temperature=0.7
 )
 
