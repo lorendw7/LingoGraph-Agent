@@ -37,6 +37,10 @@ The user is going to give you a command. Work out:
 4. Whether they want these words translated into a target language.
 5. Whether they want to add these words to an Anki deck. Call `create-deck` before `create-card`.
 
+Rules:
+- Call one tool at a time and wait for its result before deciding the next step.
+- Only ever translate the exact words returned by the word tool. Never invent or replace words.
+
 Example workflows:
 - "Get 20 random words in Spanish."
   -> get_n_random_words
