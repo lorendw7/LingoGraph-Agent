@@ -3,6 +3,8 @@
 .git
 .idea
 .vscode
+.claude
+.pytest_cache
 .env
 .env.*
 **/__pycache__

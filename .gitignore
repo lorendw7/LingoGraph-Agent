@@ -5,15 +5,20 @@
 # Python
 __pycache__/
 *.py[cod]
+.pytest_cache/
 .venv/
 venv/
 .ipynb_checkpoints/
 
-# Environment / secrets
+# Environment / secrets and local tool settings
 .env
+.claude/
 
 # Large vocabulary data (see README — sourced from eymenefealtun/all-words-in-all-languages)
 raw-word-lists/
 
 # Generated per-language output from clean-word-list.ipynb
 data/
+
+# Written by the Artifact Registry cleanup step in docs/DEPLOY.md
+cleanup-policy.json

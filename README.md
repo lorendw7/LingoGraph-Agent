@@ -29,11 +29,13 @@ command line (`main.py`) or as an HTTP service (`service.py`, `POST /words`).
 
 - **Works:** `python main.py` runs the example request end to end with `qwen3:8b` on Ollama, without the Anki tools, in about 10 seconds on my machine.
 - **Measured:** in 20 test requests × 3 runs the agent picks the right tool and arguments and finishes with an answer every time, including unknown languages and impossible numbers of words. See [eval/RESULTS.md](eval/RESULTS.md).
-- **Tested:** 44 unit tests for the tools, the model switch and the service (`python -m pytest`).
+- **Tested:** 49 unit tests for the tools, the model switch and the service (`python -m pytest`).
 - **Service:** `service.py` answers `POST /words` with the words, translations, tool calls, steps and time.
   It runs in Docker (checked on Linux) with Ollama on the host. See [docs/DEPLOY.md](docs/DEPLOY.md).
 - **Hosted model:** set `MODEL_PROVIDER=gemini` to use the Google Gemini free tier instead of Ollama.
-- **Not done yet:** deployment to the cloud, and a measured comparison of Gemini with the local model.
+  Measured: `gemini-3.8-flash` is as accurate as `qwen3:8b` (60/60 agent runs right for both) but about
+  twice as slow, and would cost about $0.009 per request on the paid tier. See [eval/RESULTS.md](eval/RESULTS.md).
+- **Not done yet:** deployment to the cloud.
 - **Not tested yet:** the Anki tools through MCP.
 - Only the English and Spanish word lists are built.
 
@@ -44,12 +46,12 @@ command line (`main.py`) or as an HTTP service (`service.py`, `POST /words`).
 - 14% of translations in agent runs are the source word. Most are correct (`tennis` in French), a few are missed translations.
 - All evaluation judging was done by one reviewer, on small samples.
 
-Next step: compare Gemini with the local model and deploy to Cloud Run. See [ROADMAP.md](ROADMAP.md).
+Next step: deploy to Cloud Run. See [ROADMAP.md](ROADMAP.md).
 
 ## Tech stack
 
 * **Orchestration:** [LangGraph](https://github.com/langchain-ai/langgraph)
-* **Model:** Ollama (local, `qwen3:8b`) or any OpenAI-compatible API, such as Google Gemini
+* **Model:** Ollama (local, `qwen3:8b`), Google Gemini (`langchain-google-genai`) or any OpenAI-compatible API
 * **Service:** FastAPI, Docker
 * **Tools:** LangChain tools, plus Model Context Protocol (MCP) for the optional Anki tools
 * **Language:** Python 3.10+
@@ -89,7 +91,7 @@ languages you need) and place the folders under `raw-word-lists/` to reproduce t
 ### 1. Install dependencies
 
 ```bash
-pip install pandas spacy spacy-transformers wordfreq langchain langchain-core langchain-ollama langchain-openai langchain-mcp-adapters langgraph python-dotenv pytest fastapi uvicorn
+pip install pandas spacy spacy-transformers wordfreq langchain langchain-core langchain-ollama langchain-openai langchain-google-genai langchain-mcp-adapters langgraph python-dotenv pytest fastapi uvicorn
 ```
 
 The service alone needs much less: `pip install -r requirements-service.txt`.

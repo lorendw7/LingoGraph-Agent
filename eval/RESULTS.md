@@ -1,7 +1,59 @@
 # Evaluation results
 
+- [Stage 3: local model vs Gemini](#stage-3-local-model-vs-gemini) (2026-12-03)
 - [Stage 2: after the fixes](#stage-2-after-the-fixes) (2026-12-03)
 - [Stage 1: measuring the agent](#stage-1-measuring-the-agent) (2026-12-03)
+
+## Stage 3: local model vs Gemini
+
+The same evaluation (1b translation, 1c agent) on the local model and on the hosted one:
+
+- **Local:** `qwen3:8b` on Ollama (RTX 5070 Ti laptop GPU), temperature 0, translation without thinking.
+- **Hosted:** `gemini-3.8-flash` through `langchain-google-genai`, free tier, the model's default temperature
+  (Google advises against lowering it for Gemini 3), `MODEL_RPM=10`. Gemini 3 always thinks; its thinking
+  tokens are counted as output tokens.
+
+Both ran on the same evening, at the same time. Raw runs: `agent/runs.json` and `agent/runs_gemini.json`,
+`translation/runs.json` and `translation/runs_gemini.json`. The Stage 2 runs are kept as `*/runs_stage2.json`.
+
+| Metric | qwen3:8b (local) | gemini-3.8-flash (hosted) |
+| --- | --- | --- |
+| **1c** Everything right | 60/60 | 60/60 |
+| **1c** Tool calls per run, mean / max | 1.3 / 2 | 1.4 / 2 |
+| **1c** Source word returned as the translation | 10/120 (8%) | 2/120 (2%) |
+| **1c** Translations marked missing | 10/120 (8%) | 3/120 (2%) |
+| **1c** Time per request, mean / median / max | **7.4 / 5.7 / 17.6 s** | 20.5 / 14.2 / 113.4 s |
+| **1c** … without the rate-limit waits | same (no limiter) | 14.7 / 10.5 / 104.7 s |
+| **1c** Tokens per request, input / output | 2,381 / 531 | 2,475 / 740 |
+| **1b** Accepted translations (40 words × 3) | 120/120 (temperature 0) | 120/120 |
+| **1b** Same answer in all 3 runs | 40/40 | 36/40 |
+| **1b** Time per 40 words | 6.7 s | 31.2 s (2.0 s of it rate-limit waits) |
+| **1b** Output tokens per 40 words | 524 | 2,717 (mostly thinking) |
+| Cost per agent request | no API fee (own GPU and power) | $0 on the free tier; paid: about **$0.009** |
+
+The paid price is the standard Gemini API price from 2027-01-01, $1.50 per million input tokens and $7.50
+per million output tokens (until 2026-12-31 it is half that, so about $0.005 per request):
+2,475 × $1.50/M + 740 × $7.50/M ≈ $0.0037 + $0.0056 ≈ $0.009, or about $9 per 1,000 requests.
+
+What this shows:
+
+- **Accuracy is not what decides between them.** Both get every agent case right and every test-set
+  translation accepted. The four words where Gemini's answer changed between runs got synonyms each time
+  (`happy` 快乐/开心, `red` 红/红色, `brutal` 残忍的/残酷的, `bunch` 串/束).
+- Inside the agent, Gemini returned the source word or `null` less often (2% vs 8%). These are random
+  words, different in every run, so this is a hint rather than a measured difference.
+- **The local model is about twice as fast** (median 5.7 s vs 10.5 s without the rate-limit waits). Gemini
+  pays for the network round trips and for thinking. Its slowest request (113 s) spent 4,576 output tokens
+  translating five "tricky" Spanish words.
+- **Thinking is most of Gemini's cost.** Output tokens cost five times as much as input tokens, and
+  translating 40 words produced 2,717 output tokens for about 500 tokens of visible JSON. Translation is a
+  simple task, so a lower thinking level for `translate_words` is the obvious next experiment.
+- The rate limit (10 requests per minute) adds about 6 s per request: fine for one user, not for many.
+- On the free tier Google may use prompts and answers to improve its products (see the Gemini API terms).
+  The word lists are public data, so this is acceptable here.
+
+Conclusion: keep Ollama for development and the evaluation (faster, free, same accuracy) and use Gemini
+where there is no GPU, such as Cloud Run.
 
 ## Stage 2: after the fixes
 

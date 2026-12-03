@@ -20,6 +20,7 @@ sys.path.insert(0, ".")
 import agent.tool as tool  # noqa: E402
 import main  # noqa: E402
 from agent import models  # noqa: E402
+from rate_wait import WaitClock  # noqa: E402  (eval/rate_wait.py)
 
 CASES = Path("eval/agent/cases.json")
 # Local Ollama runs keep the original file name; a hosted model gets its own, e.g. runs_gemini.json.
@@ -38,17 +39,20 @@ class TokenCounter:
         self.input += usage.get("input_tokens", 0)
         self.output += usage.get("output_tokens", 0)
         return reply
+
+
 RUNS = 3
 WORD_TOOLS = {"get_n_random_words", "get_n_random_words_by_difficulty_level"}
 
 
-async def run_case(graph, case) -> dict:
+async def run_case(graph, case, clock: WaitClock) -> dict:
     """Run one request; keep the last state even if a tool raises and stops the graph."""
     state = {"messages": []}
     error = None
     current = tool.translation_model
     real_model = current.model if isinstance(current, TokenCounter) else current
     counter = tool.translation_model = TokenCounter(real_model)
+    clock.take()
     start = time.time()
     try:
         async for state in graph.astream(
@@ -77,10 +81,11 @@ async def run_case(graph, case) -> dict:
             "output": sum(u.get("output_tokens", 0) for u in usage) + counter.output,
         },
         "seconds": round(time.time() - start, 1),
+        "rate_limit_wait": clock.take(),  # included in seconds
         "error": error,
         "calls": calls,
         "model_turns": sum(isinstance(m, AIMessage) for m in state["messages"]),
-        "final_answer": last.content if isinstance(last, AIMessage) else None,
+        "final_answer": last.text if isinstance(last, AIMessage) else None,
     }
 
 
@@ -160,10 +165,11 @@ def score(case, run) -> dict:
 async def run_all():
     cases = json.loads(CASES.read_text(encoding="utf-8"))["cases"]
     graph = await main.build_graph()
+    clock = WaitClock()
     results = []
     for case in cases:
         for i in range(1, RUNS + 1):
-            run = await run_case(graph, case)
+            run = await run_case(graph, case, clock)
             run.update({"case": case["id"], "run": i})
             results.append(run)
             print(f"case {case['id']:>2} run {i}: {run['seconds']:>5}s "
@@ -190,6 +196,11 @@ def summarize(cases, results):
           f"max {max(s['tool_calls'] for *_, s in scored)}")
     times = sorted(r["seconds"] for _, r, _ in scored)
     print(f"  seconds per run: mean {sum(times) / n:.1f}, median {times[n // 2]}, max {times[-1]}")
+    waits = [r.get("rate_limit_wait") or 0 for r in results]
+    if any(waits):
+        own = sorted(r["seconds"] - w for r, w in zip(results, waits))
+        print(f"    of which waiting for the rate limit (MODEL_RPM): mean {sum(waits) / n:.1f}; "
+              f"without it: mean {sum(own) / n:.1f}, median {own[n // 2]:.1f}, max {own[-1]:.1f}")
     if "tokens" in results[0]:
         tin = sum(r["tokens"]["input"] for r in results) / n
         tout = sum(r["tokens"]["output"] for r in results) / n

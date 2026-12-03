@@ -109,7 +109,7 @@ async def main():
         print(f"Stopped: the agent took more than {RECURSION_LIMIT} steps without finishing.")
         return
 
-    print(f"Final message: {result['messages'][-1].content}")
+    print(f"Final message: {result['messages'][-1].text}")
 
 
 if __name__ == "__main__":

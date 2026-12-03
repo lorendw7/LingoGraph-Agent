@@ -46,13 +46,22 @@ def rate_limiter() -> InMemoryRateLimiter | None:
     global _rate_limiter
     rpm = os.getenv("MODEL_RPM")
     if rpm and _rate_limiter is None:
-        _rate_limiter = InMemoryRateLimiter(requests_per_second=float(rpm) / 60, max_bucket_size=1)
+        try:
+            per_minute = float(rpm)
+        except ValueError:
+            # e.g. "10  # comment": docker --env-file keeps a comment as part of the value.
+            raise RuntimeError(f"MODEL_RPM must be a number, got {rpm!r}.") from None
+        if per_minute <= 0:
+            raise RuntimeError(f"MODEL_RPM must be more than 0, got {rpm!r}.")
+        _rate_limiter = InMemoryRateLimiter(requests_per_second=per_minute / 60, max_bucket_size=1)
     return _rate_limiter
 
 
 def chat_model(temperature: float = 0, reasoning: bool | None = None) -> BaseChatModel:
     """A chat model for the configured provider.
 
+    :param temperature: Ollama and openai only. Gemini 3 keeps the API default, because Google
+        advises against lowering it (it can make the model loop).
     :param reasoning: Ollama only. qwen3 "thinks" before answering; False skips it, True keeps the
         thinking out of the reply text. Hosted models ignore it.
     """
@@ -63,24 +72,36 @@ def chat_model(temperature: float = 0, reasoning: bool | None = None) -> BaseCha
         return ChatOllama(model=model_name(), temperature=temperature, reasoning=reasoning,
                           rate_limiter=rate_limiter())
 
-    if name in ("gemini", "openai"):
-        from langchain_openai import ChatOpenAI
+    if name not in ("gemini", "openai"):
+        raise RuntimeError(f"Unknown MODEL_PROVIDER '{name}'. Use ollama, gemini or openai.")
+    api_key = os.getenv("MODEL_API_KEY")
+    if not api_key:
+        raise RuntimeError(f"Set MODEL_API_KEY for MODEL_PROVIDER={name}.")
 
-        api_key = os.getenv("MODEL_API_KEY")
-        if not api_key:
-            raise RuntimeError(f"Set MODEL_API_KEY for MODEL_PROVIDER={name}.")
-        base_url = os.getenv("MODEL_BASE_URL") or (GEMINI_BASE_URL if name == "gemini" else None)
-        return ChatOpenAI(
+    if name == "gemini" and not os.getenv("MODEL_BASE_URL"):
+        # Google's own client: Gemini 3 rejects tool calls that come back without their "thought
+        # signature", and the OpenAI-compatible client drops it.
+        from langchain_google_genai import ChatGoogleGenerativeAI
+
+        return ChatGoogleGenerativeAI(
             model=model_name(),
-            temperature=temperature,
             api_key=api_key,
-            base_url=base_url,
             max_retries=6,  # backs off and retries on 429 (free-tier rate limits) and 5xx
             timeout=60,
             rate_limiter=rate_limiter(),
         )
 
-    raise RuntimeError(f"Unknown MODEL_PROVIDER '{name}'. Use ollama, gemini or openai.")
+    from langchain_openai import ChatOpenAI
+
+    return ChatOpenAI(
+        model=model_name(),
+        temperature=temperature,
+        api_key=api_key,
+        base_url=os.getenv("MODEL_BASE_URL"),
+        max_retries=6,  # backs off and retries on 429 (free-tier rate limits) and 5xx
+        timeout=60,
+        rate_limiter=rate_limiter(),
+    )
 
 
 def list_hosted_models() -> list[str]:

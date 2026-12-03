@@ -3,10 +3,16 @@
   "temperature": 0.7,
   "run": 1,
   "seconds": 8.9,
+  "rate_limit_wait": 0.0,
+  "model": "ollama:qwen3:8b",
+  "tokens": {
+   "input": 535,
+   "output": 525
+  },
   "raw_replies": [
    "{\"translations\": [{\"source\": \"apple\", \"target\": \"苹果\"}, {\"source\": \"water\", \"target\": \"水\"}, {\"source\": \"book\", \"target\": \"书\"}, {\"source\": \"house\", \"target\": \"房子\"}, {\"source\": \"dog\", \"target\": \"狗\"}, {\"source\": \"happy\", \"target\": \"快乐\"}, {\"source\": \"run\", \"target\": \"跑\"}, {\"source\": \"eat\", \"target\": \"吃\"}, {\"source\": \"teacher\", \"target\": \"老师\"}, {\"source\": \"red\", \"target\": \"红色\"}]}",
    "{\"translations\": [{\"source\": \"morning\", \"target\": \"早晨\"}, {\"source\": \"friend\", \"target\": \"朋友\"}, {\"source\": \"city\", \"target\": \"城市\"}, {\"source\": \"school\", \"target\": \"学校\"}, {\"source\": \"family\", \"target\": \"家庭\"}, {\"source\": \"journalist\", \"target\": \"记者\"}, {\"source\": \"exhibition\", \"target\": \"展览\"}, {\"source\": \"marriage\", \"target\": \"婚姻\"}, {\"source\": \"wisdom\", \"target\": \"智慧\"}, {\"source\": \"tobacco\", \"target\": \"烟草\"}]}",
-   "{\"translations\": [{\"source\": \"fiction\", \"target\": \"小说\"}, {\"source\": \"engineer\", \"target\": \"工程师\"}, {\"source\": \"guest\", \"target\": \"客人\"}, {\"source\": \"evening\", \"target\": \"晚上\"}, {\"source\": \"publish\", \"target\": \"出版\"}, {\"source\": \"bank\", \"target\": \"银行\"}, {\"source\": \"spring\", \"target\": \"春天\"}, {\"source\": \"light\", \"target\": \"光\"}, {\"source\": \"match\", \"target\": \"火柴\"}, {\"source\": \"bat\", \"target\": \"球棒\"}]}",
+   "{\"translations\": [{\"source\": \"fiction\", \"target\": \"小说\"}, {\"source\": \"engineer\", \"target\": \"工程师\"}, {\"source\": \"guest\", \"target\": \"客人\"}, {\"source\": \"evening\", \"target\": \"傍晚\"}, {\"source\": \"publish\", \"target\": \"出版\"}, {\"source\": \"bank\", \"target\": \"银行\"}, {\"source\": \"spring\", \"target\": \"春天\"}, {\"source\": \"light\", \"target\": \"光\"}, {\"source\": \"match\", \"target\": \"火柴\"}, {\"source\": \"bat\", \"target\": \"棒球棒\"}]}",
    "{\"translations\": [{\"source\": \"eligible\", \"target\": \"符合条件的\"}, {\"source\": \"brutal\", \"target\": \"残酷的\"}, {\"source\": \"syndrome\", \"target\": \"综合征\"}, {\"source\": \"intensity\", \"target\": \"强度\"}, {\"source\": \"nerve\", \"target\": \"勇气\"}, {\"source\": \"principal\", \"target\": \"校长\"}, {\"source\": \"trend\", \"target\": \"趋势\"}, {\"source\": \"bunch\", \"target\": \"一束\"}, {\"source\": \"celebrate\", \"target\": \"庆祝\"}, {\"source\": \"marathon\", \"target\": \"马拉松\"}]}"
   ],
   "answers": {
@@ -33,13 +39,13 @@
    "fiction": "小说",
    "engineer": "工程师",
    "guest": "客人",
-   "evening": "晚上",
+   "evening": "傍晚",
    "publish": "出版",
    "bank": "银行",
    "spring": "春天",
    "light": "光",
    "match": "火柴",
-   "bat": "球棒",
+   "bat": "棒球棒",
    "eligible": "符合条件的",
    "brutal": "残酷的",
    "syndrome": "综合征",
@@ -55,12 +61,18 @@
  {
   "temperature": 0.7,
   "run": 2,
-  "seconds": 7.4,
+  "seconds": 6.9,
+  "rate_limit_wait": 0.0,
+  "model": "ollama:qwen3:8b",
+  "tokens": {
+   "input": 535,
+   "output": 525
+  },
   "raw_replies": [
    "{\"translations\": [{\"source\": \"apple\", \"target\": \"苹果\"}, {\"source\": \"water\", \"target\": \"水\"}, {\"source\": \"book\", \"target\": \"书\"}, {\"source\": \"house\", \"target\": \"房子\"}, {\"source\": \"dog\", \"target\": \"狗\"}, {\"source\": \"happy\", \"target\": \"快乐\"}, {\"source\": \"run\", \"target\": \"跑\"}, {\"source\": \"eat\", \"target\": \"吃\"}, {\"source\": \"teacher\", \"target\": \"老师\"}, {\"source\": \"red\", \"target\": \"红色\"}]}",
    "{\"translations\": [{\"source\": \"morning\", \"target\": \"早晨\"}, {\"source\": \"friend\", \"target\": \"朋友\"}, {\"source\": \"city\", \"target\": \"城市\"}, {\"source\": \"school\", \"target\": \"学校\"}, {\"source\": \"family\", \"target\": \"家庭\"}, {\"source\": \"journalist\", \"target\": \"记者\"}, {\"source\": \"exhibition\", \"target\": \"展览\"}, {\"source\": \"marriage\", \"target\": \"婚姻\"}, {\"source\": \"wisdom\", \"target\": \"智慧\"}, {\"source\": \"tobacco\", \"target\": \"烟草\"}]}",
-   "{\"translations\": [{\"source\": \"fiction\", \"target\": \"小说\"}, {\"source\": \"engineer\", \"target\": \"工程师\"}, {\"source\": \"guest\", \"target\": \"客人\"}, {\"source\": \"evening\", \"target\": \"晚上\"}, {\"source\": \"publish\", \"target\": \"出版\"}, {\"source\": \"bank\", \"target\": \"银行\"}, {\"source\": \"spring\", \"target\": \"春天\"}, {\"source\": \"light\", \"target\": \"光\"}, {\"source\": \"match\", \"target\": \"火柴\"}, {\"source\": \"bat\", \"target\": \"球棒\"}]}",
-   "{\"translations\": [{\"source\": \"eligible\", \"target\": \"符合条件的\"}, {\"source\": \"brutal\", \"target\": \"残酷的\"}, {\"source\": \"syndrome\", \"target\": \"综合征\"}, {\"source\": \"intensity\", \"target\": \"强度\"}, {\"source\": \"nerve\", \"target\": \"胆量\"}, {\"source\": \"principal\", \"target\": \"校长\"}, {\"source\": \"trend\", \"target\": \"趋势\"}, {\"source\": \"bunch\", \"target\": \"一束\"}, {\"source\": \"celebrate\", \"target\": \"庆祝\"}, {\"source\": \"marathon\", \"target\": \"马拉松\"}]}"
+   "{\"translations\": [{\"source\": \"fiction\", \"target\": \"小说\"}, {\"source\": \"engineer\", \"target\": \"工程师\"}, {\"source\": \"guest\", \"target\": \"客人\"}, {\"source\": \"evening\", \"target\": \"傍晚\"}, {\"source\": \"publish\", \"target\": \"出版\"}, {\"source\": \"bank\", \"target\": \"银行\"}, {\"source\": \"spring\", \"target\": \"春天\"}, {\"source\": \"light\", \"target\": \"光\"}, {\"source\": \"match\", \"target\": \"火柴\"}, {\"source\": \"bat\", \"target\": \"球棒\"}]}",
+   "{\"translations\": [{\"source\": \"eligible\", \"target\": \"符合条件的\"}, {\"source\": \"brutal\", \"target\": \"残酷的\"}, {\"source\": \"syndrome\", \"target\": \"综合征\"}, {\"source\": \"intensity\", \"target\": \"强度\"}, {\"source\": \"nerve\", \"target\": \"胆量\"}, {\"source\": \"principal\", \"target\": \"校长\"}, {\"source\": \"trend\", \"target\": \"趋势\"}, {\"source\": \"bunch\", \"target\": \"一串\"}, {\"source\": \"celebrate\", \"target\": \"庆祝\"}, {\"source\": \"marathon\", \"target\": \"马拉松\"}]}"
   ],
   "answers": {
    "apple": "苹果",
@@ -86,7 +98,7 @@
    "fiction": "小说",
    "engineer": "工程师",
    "guest": "客人",
-   "evening": "晚上",
+   "evening": "傍晚",
    "publish": "出版",
    "bank": "银行",
    "spring": "春天",
@@ -100,7 +112,7 @@
    "nerve": "胆量",
    "principal": "校长",
    "trend": "趋势",
-   "bunch": "一束",
+   "bunch": "一串",
    "celebrate": "庆祝",
    "marathon": "马拉松"
   }
@@ -108,7 +120,13 @@
  {
   "temperature": 0.7,
   "run": 3,
-  "seconds": 6.7,
+  "seconds": 6.9,
+  "rate_limit_wait": 0.0,
+  "model": "ollama:qwen3:8b",
+  "tokens": {
+   "input": 535,
+   "output": 524
+  },
   "raw_replies": [
    "{\"translations\": [{\"source\": \"apple\", \"target\": \"苹果\"}, {\"source\": \"water\", \"target\": \"水\"}, {\"source\": \"book\", \"target\": \"书\"}, {\"source\": \"house\", \"target\": \"房子\"}, {\"source\": \"dog\", \"target\": \"狗\"}, {\"source\": \"happy\", \"target\": \"快乐\"}, {\"source\": \"run\", \"target\": \"跑\"}, {\"source\": \"eat\", \"target\": \"吃\"}, {\"source\": \"teacher\", \"target\": \"老师\"}, {\"source\": \"red\", \"target\": \"红色\"}]}",
    "{\"translations\": [{\"source\": \"morning\", \"target\": \"早晨\"}, {\"source\": \"friend\", \"target\": \"朋友\"}, {\"source\": \"city\", \"target\": \"城市\"}, {\"source\": \"school\", \"target\": \"学校\"}, {\"source\": \"family\", \"target\": \"家庭\"}, {\"source\": \"journalist\", \"target\": \"记者\"}, {\"source\": \"exhibition\", \"target\": \"展览\"}, {\"source\": \"marriage\", \"target\": \"婚姻\"}, {\"source\": \"wisdom\", \"target\": \"智慧\"}, {\"source\": \"tobacco\", \"target\": \"烟草\"}]}",
@@ -161,7 +179,13 @@
  {
   "temperature": 0.0,
   "run": 1,
-  "seconds": 6.3,
+  "seconds": 6.9,
+  "rate_limit_wait": 0.0,
+  "model": "ollama:qwen3:8b",
+  "tokens": {
+   "input": 535,
+   "output": 524
+  },
   "raw_replies": [
    "{\"translations\": [{\"source\": \"apple\", \"target\": \"苹果\"}, {\"source\": \"water\", \"target\": \"水\"}, {\"source\": \"book\", \"target\": \"书\"}, {\"source\": \"house\", \"target\": \"房子\"}, {\"source\": \"dog\", \"target\": \"狗\"}, {\"source\": \"happy\", \"target\": \"快乐\"}, {\"source\": \"run\", \"target\": \"跑\"}, {\"source\": \"eat\", \"target\": \"吃\"}, {\"source\": \"teacher\", \"target\": \"老师\"}, {\"source\": \"red\", \"target\": \"红色\"}]}",
    "{\"translations\": [{\"source\": \"morning\", \"target\": \"早晨\"}, {\"source\": \"friend\", \"target\": \"朋友\"}, {\"source\": \"city\", \"target\": \"城市\"}, {\"source\": \"school\", \"target\": \"学校\"}, {\"source\": \"family\", \"target\": \"家庭\"}, {\"source\": \"journalist\", \"target\": \"记者\"}, {\"source\": \"exhibition\", \"target\": \"展览\"}, {\"source\": \"marriage\", \"target\": \"婚姻\"}, {\"source\": \"wisdom\", \"target\": \"智慧\"}, {\"source\": \"tobacco\", \"target\": \"烟草\"}]}",
@@ -214,7 +238,13 @@
  {
   "temperature": 0.0,
   "run": 2,
-  "seconds": 6.6,
+  "seconds": 7.0,
+  "rate_limit_wait": 0.0,
+  "model": "ollama:qwen3:8b",
+  "tokens": {
+   "input": 535,
+   "output": 524
+  },
   "raw_replies": [
    "{\"translations\": [{\"source\": \"apple\", \"target\": \"苹果\"}, {\"source\": \"water\", \"target\": \"水\"}, {\"source\": \"book\", \"target\": \"书\"}, {\"source\": \"house\", \"target\": \"房子\"}, {\"source\": \"dog\", \"target\": \"狗\"}, {\"source\": \"happy\", \"target\": \"快乐\"}, {\"source\": \"run\", \"target\": \"跑\"}, {\"source\": \"eat\", \"target\": \"吃\"}, {\"source\": \"teacher\", \"target\": \"老师\"}, {\"source\": \"red\", \"target\": \"红色\"}]}",
    "{\"translations\": [{\"source\": \"morning\", \"target\": \"早晨\"}, {\"source\": \"friend\", \"target\": \"朋友\"}, {\"source\": \"city\", \"target\": \"城市\"}, {\"source\": \"school\", \"target\": \"学校\"}, {\"source\": \"family\", \"target\": \"家庭\"}, {\"source\": \"journalist\", \"target\": \"记者\"}, {\"source\": \"exhibition\", \"target\": \"展览\"}, {\"source\": \"marriage\", \"target\": \"婚姻\"}, {\"source\": \"wisdom\", \"target\": \"智慧\"}, {\"source\": \"tobacco\", \"target\": \"烟草\"}]}",
@@ -267,7 +297,13 @@
  {
   "temperature": 0.0,
   "run": 3,
-  "seconds": 6.5,
+  "seconds": 6.1,
+  "rate_limit_wait": 0.0,
+  "model": "ollama:qwen3:8b",
+  "tokens": {
+   "input": 535,
+   "output": 524
+  },
   "raw_replies": [
    "{\"translations\": [{\"source\": \"apple\", \"target\": \"苹果\"}, {\"source\": \"water\", \"target\": \"水\"}, {\"source\": \"book\", \"target\": \"书\"}, {\"source\": \"house\", \"target\": \"房子\"}, {\"source\": \"dog\", \"target\": \"狗\"}, {\"source\": \"happy\", \"target\": \"快乐\"}, {\"source\": \"run\", \"target\": \"跑\"}, {\"source\": \"eat\", \"target\": \"吃\"}, {\"source\": \"teacher\", \"target\": \"老师\"}, {\"source\": \"red\", \"target\": \"红色\"}]}",
    "{\"translations\": [{\"source\": \"morning\", \"target\": \"早晨\"}, {\"source\": \"friend\", \"target\": \"朋友\"}, {\"source\": \"city\", \"target\": \"城市\"}, {\"source\": \"school\", \"target\": \"学校\"}, {\"source\": \"family\", \"target\": \"家庭\"}, {\"source\": \"journalist\", \"target\": \"记者\"}, {\"source\": \"exhibition\", \"target\": \"展览\"}, {\"source\": \"marriage\", \"target\": \"婚姻\"}, {\"source\": \"wisdom\", \"target\": \"智慧\"}, {\"source\": \"tobacco\", \"target\": \"烟草\"}]}",

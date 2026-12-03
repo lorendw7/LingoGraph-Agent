@@ -31,8 +31,8 @@ def word_lists(tmp_path, monkeypatch):
 class FakeModel:
     """Stands in for ChatOllama: returns a fixed reply and remembers the prompt."""
 
-    def __init__(self, reply: str):
-        self.reply = reply
+    def __init__(self, reply):
+        self.reply = reply  # a string (Ollama) or a list of content blocks (Gemini)
         self.prompts = []
 
     def invoke(self, messages):
@@ -159,6 +159,14 @@ def test_json_inside_markdown_fences_is_read(monkeypatch):
     reply = '```json\n{"translations": [{"source": "dog", "target": "狗"}]}\n```'
     use_model(monkeypatch, reply)
     assert translate(["dog"])["missing"] == []
+
+
+def test_reply_as_a_list_of_content_blocks_is_read(monkeypatch):
+    # Gemini returns the text as content blocks, not as one string.
+    blocks = [{"type": "text", "text": '{"translations": [{"source": "dog", "target": "狗"}]}',
+               "extras": {"signature": "abc"}}]
+    monkeypatch.setattr(tool, "translation_model", FakeModel(blocks))
+    assert translate(["dog"])["translations"] == [{"source": "dog", "target": "狗"}]
 
 
 def test_json_after_extra_text_is_read(monkeypatch):

@@ -19,6 +19,7 @@ from pathlib import Path
 sys.path.insert(0, ".")
 import agent.tool as tool  # noqa: E402
 from agent import models  # noqa: E402
+from rate_wait import WaitClock  # noqa: E402  (eval/rate_wait.py)
 
 TEST_SET = Path("eval/translation/en_zh.json")
 # Local Ollama runs keep the original file name; a hosted model gets its own, e.g. runs_gemini.json.
@@ -26,21 +27,22 @@ OUT = Path("eval/translation/runs.json" if models.provider() == "ollama"
            else f"eval/translation/runs_{models.provider()}.json")
 RUNS = 3
 BATCH = 10
-TEMPERATURES = [0.7, 0.0]
+# Gemini 3 keeps its default temperature (see agent/models.py), so it gets one group, labelled None.
+TEMPERATURES = [None] if models.provider() == "gemini" else [0.7, 0.0]
 SPLIT = re.compile(r"[，,、/；;（）()\s]+")
 
 
 class RecordingModel:
     """Wraps the real model so we can see the raw reply that translate_words parsed."""
 
-    def __init__(self, temperature: float):
+    def __init__(self, temperature: float | None):
         self.model = models.chat_model(temperature=temperature, reasoning=False)
         self.raw = []
         self.tokens = {"input": 0, "output": 0}
 
     def invoke(self, messages):
         reply = self.model.invoke(messages)
-        self.raw.append(reply.content)
+        self.raw.append(reply.text)
         usage = reply.usage_metadata or {}
         self.tokens["input"] += usage.get("input_tokens", 0)
         self.tokens["output"] += usage.get("output_tokens", 0)
@@ -66,11 +68,13 @@ def main():
     words = json.loads(TEST_SET.read_text(encoding="utf-8"))["words"]
     word_list = list(words)
     results = []
+    clock = WaitClock()
 
     for temperature in TEMPERATURES:
         for run in range(1, RUNS + 1):
             recorder = RecordingModel(temperature)
             tool.translation_model = recorder
+            clock.take()
             start = time.time()
             answers = {}
             for i in range(0, len(word_list), BATCH):
@@ -83,6 +87,7 @@ def main():
                 "temperature": temperature,
                 "run": run,
                 "seconds": round(time.time() - start, 1),
+                "rate_limit_wait": clock.take(),  # included in seconds
                 "model": models.describe(),
                 "tokens": recorder.tokens,
                 "raw_replies": recorder.raw,
@@ -96,7 +101,7 @@ def main():
 
 def summarize(words, results):
     groups = sorted({w["group"] for w in words.values()})
-    for temperature in TEMPERATURES:
+    for temperature in dict.fromkeys(r["temperature"] for r in results):  # the groups in this file
         runs = [r for r in results if r["temperature"] == temperature]
         n_words = len(words) * len(runs)
         correct = sum(is_correct(r["answers"][w], words[w]["accept"]) for r in runs for w in words)
@@ -110,7 +115,9 @@ def summarize(words, results):
             tin = sum(r["tokens"]["input"] for r in runs) / len(runs)
             tout = sum(r["tokens"]["output"] for r in runs) / len(runs)
             secs = sum(r["seconds"] for r in runs) / len(runs)
-            print(f"per run of 40 words: {secs:.1f} s, {tin:.0f} input + {tout:.0f} output tokens")
+            wait = sum(r.get("rate_limit_wait") or 0 for r in runs) / len(runs)
+            print(f"per run of 40 words: {secs:.1f} s ({wait:.1f} s of it waiting for the rate limit), "
+                  f"{tin:.0f} input + {tout:.0f} output tokens")
         print(f"accuracy {correct}/{n_words} ({correct / n_words:.0%}); original word returned {identity}; "
               f"marked missing {missing}; "
               f"replies that are not plain JSON {strict_fail}/{len(replies)}")

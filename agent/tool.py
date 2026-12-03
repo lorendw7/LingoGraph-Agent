@@ -138,7 +138,8 @@ def translate_words(random_words: list, source_language: str, target_language: s
     )
 
     response = translation_model.invoke([HumanMessage(content=prompt)])
-    parsed = parse_json_object(getattr(response, "content", str(response)))
+    # .text joins the text blocks: Gemini returns a list of blocks, Ollama a plain string.
+    parsed = parse_json_object(response.text)
 
     # Map the model's answers back to the input words; match exactly first, then ignoring case.
     exact, lower = {}, {}

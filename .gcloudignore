@@ -5,6 +5,9 @@
 .gitignore
 .idea
 .vscode
+.claude/
+.pytest_cache/
+cleanup-policy.json
 .env
 .env.*
 !.env.example

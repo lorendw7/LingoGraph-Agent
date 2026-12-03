@@ -101,7 +101,7 @@ def summarize(messages: list, seconds: float) -> WordsResponse:
                 missing = result["missing"]
 
     last = messages[-1]
-    answer = last.content if isinstance(last, AIMessage) and isinstance(last.content, str) else ""
+    answer = last.text if isinstance(last, AIMessage) else ""  # .text: Gemini replies are lists of blocks
     return WordsResponse(
         answer=answer,
         words=words,

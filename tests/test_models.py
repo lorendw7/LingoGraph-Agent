@@ -1,5 +1,6 @@
 """Tests for agent/models.py: which model class each setting creates. No model is called."""
 import pytest
+from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_ollama import ChatOllama
 from langchain_openai import ChatOpenAI
 
@@ -25,13 +26,24 @@ def test_old_agent_model_variable_still_works(monkeypatch):
     assert models.chat_model().model == "llama3.1:8b"
 
 
-def test_gemini_uses_the_openai_compatible_endpoint(monkeypatch):
+def test_gemini_uses_googles_client_with_the_default_temperature(monkeypatch):
+    # Google's client keeps Gemini 3's thought signatures, which tool calls need.
     monkeypatch.setenv("MODEL_PROVIDER", "Gemini")
-    monkeypatch.setenv("MODEL_NAME", "gemini-flash-test")
+    monkeypatch.setenv("MODEL_NAME", "gemini-3-flash-test")
     monkeypatch.setenv("MODEL_API_KEY", "test-key")
     model = models.chat_model(temperature=0)
+    assert isinstance(model, ChatGoogleGenerativeAI)
+    assert model.model.endswith("gemini-3-flash-test")
+    assert model.temperature is None  # Google advises against lowering it for Gemini 3
+
+
+def test_gemini_with_a_base_url_uses_the_openai_compatible_client(monkeypatch):
+    monkeypatch.setenv("MODEL_PROVIDER", "gemini")
+    monkeypatch.setenv("MODEL_NAME", "gemini-2.5-flash")
+    monkeypatch.setenv("MODEL_API_KEY", "test-key")
+    monkeypatch.setenv("MODEL_BASE_URL", models.GEMINI_BASE_URL)
+    model = models.chat_model(temperature=0)
     assert isinstance(model, ChatOpenAI)
-    assert model.model_name == "gemini-flash-test"
     assert model.openai_api_base == models.GEMINI_BASE_URL
     assert model.temperature == 0
 
@@ -65,3 +77,10 @@ def test_rpm_creates_one_shared_rate_limiter(monkeypatch):
     first, second = models.chat_model(), models.chat_model()
     assert first.rate_limiter is not None
     assert first.rate_limiter is second.rate_limiter
+
+
+@pytest.mark.parametrize("rpm", ["10  # stay under the limit", "0", "-5"])
+def test_rpm_that_is_not_a_positive_number_is_a_clear_error(monkeypatch, rpm):
+    monkeypatch.setenv("MODEL_RPM", rpm)
+    with pytest.raises(RuntimeError, match="MODEL_RPM must be"):
+        models.chat_model()

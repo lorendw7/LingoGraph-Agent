@@ -2,7 +2,7 @@
 
 The service is `service.py` (FastAPI). It runs the same agent as `main.py` and answers `POST /words`.
 The model is chosen with environment variables (see [.env.example](../.env.example)): Ollama locally,
-Google Gemini (free tier) in the cloud.
+Google Gemini (free tier, `gemini-3.8-flash`) in the cloud.
 
 ## 1. Locally, without Docker
 
@@ -49,6 +49,7 @@ docker run --rm -p 8080:8080 -e OLLAMA_HOST=http://host.docker.internal:11434 li
 
 # With Gemini (MODEL_PROVIDER, MODEL_NAME, MODEL_API_KEY and MODEL_RPM in .env):
 docker run --rm -p 8080:8080 --env-file .env lingograph-agent
+# --env-file reads every line literally: one value per name, and no "# comment" after a value.
 ```
 
 Checked on 2026-12-03: the image is about 350 MB, runs as a non-root user, contains no `.env`, and on
@@ -87,13 +88,64 @@ gcloud secrets add-iam-policy-binding gemini-api-key \
 gcloud run deploy lingograph-agent --source . --region "$REGION" \
   --min-instances 0 --max-instances 1 --memory 512Mi --timeout 120 \
   --no-allow-unauthenticated \
-  --set-env-vars MODEL_PROVIDER=gemini,MODEL_NAME=YOUR_GEMINI_MODEL,MODEL_RPM=10 \
+  --set-env-vars MODEL_PROVIDER=gemini,MODEL_NAME=gemini-3.8-flash,MODEL_RPM=10 \
   --set-secrets MODEL_API_KEY=gemini-api-key:latest
 
-# 5. Call it with your own identity (the service is not public).
+# 5. Call it with your own identity (the service is not public). More ways below.
 URL=$(gcloud run services describe lingograph-agent --region "$REGION" --format='value(status.url)')
 curl -H "Authorization: Bearer $(gcloud auth print-identity-token)" "$URL/health"
 ```
+
+### Calling the deployed service
+
+The service gets a fixed URL such as `https://lingograph-agent-xxxxx-an.a.run.app`. Because it was
+deployed with `--no-allow-unauthenticated`, opening that URL in a browser gives **403**: every request
+must carry a Google identity that is allowed to call it. All of these need the gcloud CLI and
+`gcloud auth login`.
+
+**A local proxy (easiest, also for the browser).** It adds your identity to every request:
+
+```bash
+gcloud run services proxy lingograph-agent --region "$REGION" --port 8080
+# If your gcloud version does not know this command: gcloud beta run services proxy ...
+```
+
+While it runs, http://localhost:8080/docs is the interactive API page ("Try it out" on `POST /words`),
+and scripts can call `http://localhost:8080/words`. Ctrl+C stops it.
+
+**Direct calls with an identity token (for scripts).** A token is valid for about an hour.
+
+```bash
+URL=$(gcloud run services describe lingograph-agent --region "$REGION" --format='value(status.url)')
+curl -X POST "$URL/words" -H "Authorization: Bearer $(gcloud auth print-identity-token)" \
+     -H "Content-Type: application/json" \
+     -d '{"request": "Get 5 easy Spanish words and translate them to English."}'
+```
+
+The same in PowerShell:
+
+```powershell
+$url = gcloud run services describe lingograph-agent --region asia-northeast1 --format="value(status.url)"
+$token = gcloud auth print-identity-token
+Invoke-RestMethod -Uri "$url/words" -Method Post -Headers @{Authorization = "Bearer $token"} `
+  -ContentType "application/json" -Body '{"request": "Get 5 easy Spanish words and translate them to English."}'
+```
+
+**Letting someone else call it.** Give their Google account the invoker role; they then use one of the
+two ways above with their own login:
+
+```bash
+gcloud run services add-iam-policy-binding lingograph-agent --region "$REGION" \
+  --member="user:THEIR_EMAIL" --role=roles/run.invoker
+```
+
+**Why not make it public?** With `--allow-unauthenticated` anyone with the URL could call it, and
+every call uses your Gemini quota (10 requests a minute on the free tier), or your money on the paid
+tier. Make it public only after adding a limit in front of it, such as an access key checked by the
+service or an API gateway with rate limiting.
+
+After a quiet period the first request waits a few extra seconds for a cold start
+(`--min-instances 0`).
 
 Why these settings:
 
@@ -103,6 +155,47 @@ Why these settings:
 - `--no-allow-unauthenticated`: a public URL would let anyone use up the free tier. Make it public only
   with some other limit in front of it.
 - The Anki tools (MCP) are local only; `CLANKI_JS` is not set in the cloud.
+
+### What it costs
+
+For one person using it, it should stay at $0, but only inside the free allowances. Anything above
+them is charged to the billing account, and the budget alert only sends email; it does not stop
+anything. Free allowances per billing account per month, from
+[Google Cloud's free tier page](https://docs.cloud.google.com/free/docs/free-cloud-features) (read
+2026-12-03; Google can change them with 30 days' notice):
+
+| Service | Free each month | This project |
+| --- | --- | --- |
+| Cloud Run (request-based billing) | 2 million requests, 180,000 vCPU-seconds, 360,000 GB-seconds, 1 GB egress from North America | About 15 vCPU-seconds and 7.5 GB-seconds per request (15 s on 1 vCPU, 512 MiB), so roughly **12,000 requests** before the CPU allowance runs out |
+| Cloud Build | 2,500 build-minutes (e2-standard-2) | A few minutes per deploy |
+| Secret Manager | 6 active secret versions, 10,000 access operations | 1 secret |
+| Artifact Registry | **0.5 GB storage** | The image is about 400 MB uncompressed: a few deploys can go over |
+
+Gemini itself is billed separately: $0 on the free tier, about $0.009 per request on the paid tier (see
+[eval/RESULTS.md](../eval/RESULTS.md#stage-3-local-model-vs-gemini)).
+
+Artifact Registry is the one most likely to cost something, because every `gcloud run deploy --source`
+stores a new image in the `cloud-run-source-deploy` repository and keeps the old ones. Keep only the
+two newest (never delete the image the running service uses):
+
+```bash
+cat > cleanup-policy.json <<'EOF'
+[
+  {"name": "keep-two-newest", "action": {"type": "Keep"}, "mostRecentVersions": {"keepCount": 2}},
+  {"name": "delete-the-rest", "action": {"type": "Delete"}, "condition": {"tagState": "any"}}
+]
+EOF
+# --dry-run first: it only reports what would be deleted. Run it again without --dry-run to apply.
+gcloud artifacts repositories set-cleanup-policies cloud-run-source-deploy \
+  --location="$REGION" --policy=cleanup-policy.json --dry-run
+
+# See what is stored and how big it is:
+gcloud artifacts docker images list \
+  "$REGION-docker.pkg.dev/$(gcloud config get-value project)/cloud-run-source-deploy" --include-tags
+```
+
+A "Keep" rule always wins over a "Delete" rule, so the two newest images stay. Check the result in the
+Cloud Console (Artifact Registry → `cloud-run-source-deploy`) after the first cleanup.
 
 ## Other free hosts
 
