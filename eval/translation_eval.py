@@ -1,0 +1,114 @@
+"""Stage 1b: how good is translate_words, English -> Simplified Chinese?
+
+Usage (from the project root, with Ollama running):
+    python eval/translation_eval.py
+
+Runs the 40-word test set through agent.tool.translate_words in batches of 10 (the size the agent
+uses), 3 runs at temperature 0.7 (the current setting) and 3 runs at temperature 0. Writes every
+answer to eval/translation/runs.json and prints the summary.
+"""
+import json
+import re
+import sys
+import time
+from pathlib import Path
+
+from langchain_ollama import ChatOllama
+
+sys.path.insert(0, ".")
+import agent.tool as tool  # noqa: E402
+
+TEST_SET = Path("eval/translation/en_zh.json")
+OUT = Path("eval/translation/runs.json")
+RUNS = 3
+BATCH = 10
+TEMPERATURES = [0.7, 0.0]
+MODEL_NAME = tool.translation_model.model
+SPLIT = re.compile(r"[，,、/；;（）()\s]+")
+
+
+class RecordingModel:
+    """Wraps the real model so we can see the raw reply that translate_words parsed."""
+
+    def __init__(self, temperature: float):
+        self.model = ChatOllama(model=MODEL_NAME, temperature=temperature, reasoning=False)
+        self.raw = []
+
+    def invoke(self, messages):
+        reply = self.model.invoke(messages)
+        self.raw.append(reply.content)
+        return reply
+
+
+def is_correct(target: str, accept: list[str]) -> bool:
+    target = target.strip()
+    return target in accept or any(part in accept for part in SPLIT.split(target) if part)
+
+
+def parses_as_json(text: str) -> bool:
+    try:
+        json.loads(text)
+        return True
+    except ValueError:
+        return False
+
+
+def main():
+    words = json.loads(TEST_SET.read_text(encoding="utf-8"))["words"]
+    word_list = list(words)
+    results = []
+
+    for temperature in TEMPERATURES:
+        for run in range(1, RUNS + 1):
+            recorder = RecordingModel(temperature)
+            tool.translation_model = recorder
+            start = time.time()
+            answers = {}
+            for i in range(0, len(word_list), BATCH):
+                batch = word_list[i:i + BATCH]
+                out = tool.translate_words.invoke(
+                    {"random_words": batch, "source_language": "English", "target_language": "Chinese"}
+                )
+                answers.update({t["source"]: t["target"] for t in out["translations"]})
+            results.append({
+                "temperature": temperature,
+                "run": run,
+                "seconds": round(time.time() - start, 1),
+                "raw_replies": recorder.raw,
+                "answers": answers,
+            })
+            print(f"temperature {temperature} run {run}: {time.time() - start:.0f}s", flush=True)
+
+    OUT.write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
+    summarize(words, results)
+
+
+def summarize(words, results):
+    groups = sorted({w["group"] for w in words.values()})
+    for temperature in TEMPERATURES:
+        runs = [r for r in results if r["temperature"] == temperature]
+        n_words = len(words) * len(runs)
+        correct = sum(is_correct(r["answers"][w], words[w]["accept"]) for r in runs for w in words)
+        identity = sum(r["answers"][w] == w for r in runs for w in words)
+        replies = [raw for r in runs for raw in r["raw_replies"]]
+        strict_fail = sum(not parses_as_json(raw) for raw in replies)
+        print(f"\n== temperature {temperature} ({len(runs)} runs, {n_words} translations, {len(replies)} model calls)")
+        print(f"accuracy {correct}/{n_words} ({correct / n_words:.0%}); original word returned {identity}; "
+              f"replies that are not plain JSON {strict_fail}/{len(replies)}")
+        for g in groups:
+            ws = [w for w in words if words[w]["group"] == g]
+            c = sum(is_correct(r["answers"][w], words[w]["accept"]) for r in runs for w in ws)
+            print(f"  {g:<12} {c}/{len(ws) * len(runs)}")
+        consistent = sum(len({r["answers"][w] for r in runs}) == 1 for w in words)
+        print(f"  same answer in all {len(runs)} runs: {consistent}/{len(words)} words")
+        wrong = sorted({(w, r["answers"][w]) for r in runs for w in words
+                        if not is_correct(r["answers"][w], words[w]["accept"])})
+        print("  not accepted:", wrong)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "summary":
+        summarize(json.loads(TEST_SET.read_text(encoding="utf-8"))["words"],
+                  json.loads(OUT.read_text(encoding="utf-8")))
+    else:
+        main()

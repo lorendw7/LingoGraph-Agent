@@ -36,7 +36,7 @@ A local model decides which tool to call next, in a LangGraph loop (the ReAct pa
 - The word lists contain names, abbreviations and some words from other languages. For example, `home` came back as a Spanish beginner word. Difficulty comes only from word frequency, so a common word is not always an easy one.
 - When the model misses a word, `translate_words` returns the original word as the translation. The error is hidden.
 - Tool errors, such as an unknown language or asking for too many words, stop the agent.
-- There is no step limit, no tests and no evaluation yet.
+- There is no step limit and no tests yet. A first evaluation is in [eval/RESULTS.md](eval/RESULTS.md).
 
 Next step: add a small evaluation, fix the problems above, and measure again. See [ROADMAP.md](ROADMAP.md).
 

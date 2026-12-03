@@ -1,0 +1,48 @@
+{
+  "_about": "Stage 1b test set: 40 English words and the Simplified Chinese translations accepted for each. Groups: common (15), intermediate (10), ambiguous (5, several senses, any one sense is accepted), hard (10).",
+  "words": {
+    "apple":       {"group": "common", "accept": ["苹果"]},
+    "water":       {"group": "common", "accept": ["水"]},
+    "book":        {"group": "common", "accept": ["书", "书本", "书籍", "预订", "预定"]},
+    "house":       {"group": "common", "accept": ["房子", "房屋", "住宅", "家", "屋子"]},
+    "dog":         {"group": "common", "accept": ["狗", "犬"]},
+    "happy":       {"group": "common", "accept": ["快乐", "快乐的", "高兴", "高兴的", "开心", "开心的", "幸福", "幸福的"]},
+    "run":         {"group": "common", "accept": ["跑", "跑步", "奔跑", "运行", "经营"]},
+    "eat":         {"group": "common", "accept": ["吃", "吃饭", "进食"]},
+    "teacher":     {"group": "common", "accept": ["老师", "教师"]},
+    "red":         {"group": "common", "accept": ["红色", "红", "红的", "红色的"]},
+    "morning":     {"group": "common", "accept": ["早上", "早晨", "上午", "清晨"]},
+    "friend":      {"group": "common", "accept": ["朋友"]},
+    "city":        {"group": "common", "accept": ["城市", "都市"]},
+    "school":      {"group": "common", "accept": ["学校"]},
+    "family":      {"group": "common", "accept": ["家庭", "家人", "家", "家族"]},
+
+    "journalist":  {"group": "intermediate", "accept": ["记者", "新闻记者", "新闻工作者"]},
+    "exhibition":  {"group": "intermediate", "accept": ["展览", "展览会", "展会", "展出"]},
+    "marriage":    {"group": "intermediate", "accept": ["婚姻", "结婚"]},
+    "wisdom":      {"group": "intermediate", "accept": ["智慧", "才智"]},
+    "tobacco":     {"group": "intermediate", "accept": ["烟草", "烟叶"]},
+    "fiction":     {"group": "intermediate", "accept": ["小说", "虚构", "虚构作品", "虚构小说"]},
+    "engineer":    {"group": "intermediate", "accept": ["工程师"]},
+    "guest":       {"group": "intermediate", "accept": ["客人", "宾客", "嘉宾", "来宾", "访客"]},
+    "evening":     {"group": "intermediate", "accept": ["晚上", "傍晚", "夜晚", "黄昏", "晚间"]},
+    "publish":     {"group": "intermediate", "accept": ["出版", "发表", "发布", "公布"]},
+
+    "bank":        {"group": "ambiguous", "accept": ["银行", "河岸", "岸", "堤"]},
+    "spring":      {"group": "ambiguous", "accept": ["春天", "春季", "弹簧", "泉", "泉水"]},
+    "light":       {"group": "ambiguous", "accept": ["光", "灯", "光线", "轻", "轻的", "明亮", "明亮的", "灯光"]},
+    "match":       {"group": "ambiguous", "accept": ["比赛", "火柴", "匹配", "相配", "竞赛"]},
+    "bat":         {"group": "ambiguous", "accept": ["蝙蝠", "球棒", "球拍", "棒"]},
+
+    "eligible":    {"group": "hard", "accept": ["有资格的", "合格的", "符合条件的", "有资格", "合格", "符合条件"]},
+    "brutal":      {"group": "hard", "accept": ["残酷的", "野蛮的", "残忍的", "残酷", "野蛮", "残忍", "粗暴的", "粗暴"]},
+    "syndrome":    {"group": "hard", "accept": ["综合征", "症候群", "综合症"]},
+    "intensity":   {"group": "hard", "accept": ["强度", "强烈", "激烈程度", "强烈程度"]},
+    "nerve":       {"group": "hard", "accept": ["神经", "勇气", "胆量", "胆子"]},
+    "principal":   {"group": "hard", "accept": ["校长", "主要的", "主要", "本金", "负责人", "首要的"]},
+    "trend":       {"group": "hard", "accept": ["趋势", "潮流", "动向", "倾向"]},
+    "bunch":       {"group": "hard", "accept": ["束", "串", "一束", "一串", "一群", "一堆", "一伙"]},
+    "celebrate":   {"group": "hard", "accept": ["庆祝", "庆贺", "颂扬"]},
+    "marathon":    {"group": "hard", "accept": ["马拉松"]}
+  }
+}

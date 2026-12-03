@@ -10,7 +10,12 @@ whether a change made things better or worse.
 - First full run (2026-12-03): the example request finished end to end with `qwen3:8b` in about
   20 seconds, without the Anki tools.
 
-## Stage 1: Measure
+## Stage 1: Measure — done (2026-12-03)
+
+Results: [eval/RESULTS.md](eval/RESULTS.md). In short: 38% of English beginner words are unusable (10% after
+dropping proper nouns); translation of real words is 98–100% correct; the agent picks the right tool and
+arguments in 60/60 runs but crashes in 9/60 (missing language, too many words); 28% of translations in agent
+runs return the source word. The judging was done by Claude, so the labels still need my own review.
 
 I use English to Chinese for translation checks, because I can judge both languages myself.
 

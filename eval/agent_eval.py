@@ -1,0 +1,202 @@
+"""Stage 1c: does the agent pick the right tools with the right arguments?
+
+Usage (from the project root, with Ollama running):
+    python eval/agent_eval.py            # run every case 3 times, then summarize
+    python eval/agent_eval.py summary    # summarize the saved runs again
+
+Each run goes through main.build_graph() unchanged. Results are saved to eval/agent/runs.json.
+"""
+import asyncio
+import json
+import sys
+import time
+from collections import defaultdict
+from pathlib import Path
+
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+
+sys.path.insert(0, ".")
+import main  # noqa: E402
+
+CASES = Path("eval/agent/cases.json")
+OUT = Path("eval/agent/runs.json")
+RUNS = 3
+WORD_TOOLS = {"get_n_random_words", "get_n_random_words_by_difficulty_level"}
+
+
+async def run_case(graph, case) -> dict:
+    """Run one request; keep the last state even if a tool raises and stops the graph."""
+    state = {"messages": []}
+    error = None
+    start = time.time()
+    try:
+        async for state in graph.astream(
+            {"messages": [HumanMessage(content=case["prompt"])]},
+            stream_mode="values",
+            config={"recursion_limit": 25},
+        ):
+            pass
+    except Exception as exc:  # noqa: BLE001 - we want to record every failure
+        error = f"{type(exc).__name__}: {exc}"[:300]
+
+    calls, outputs = [], {}
+    for msg in state["messages"]:
+        if isinstance(msg, AIMessage):
+            calls += [{"id": c["id"], "name": c["name"], "args": c["args"]} for c in msg.tool_calls]
+        elif isinstance(msg, ToolMessage):
+            outputs[msg.tool_call_id] = msg.content
+    for call in calls:
+        call["output"] = outputs.get(call["id"])
+
+    last = state["messages"][-1] if state["messages"] else None
+    return {
+        "seconds": round(time.time() - start, 1),
+        "error": error,
+        "calls": calls,
+        "model_turns": sum(isinstance(m, AIMessage) for m in state["messages"]),
+        "final_answer": last.content if isinstance(last, AIMessage) else None,
+    }
+
+
+def score(case, run) -> dict:
+    calls = run["calls"]
+    word_calls = [c for c in calls if c["name"] in WORD_TOOLS]
+    translate_calls = [c for c in calls if c["name"] == "translate_words"]
+    first = word_calls[0] if word_calls else None
+
+    if case.get("zero_ok") and (first is None or first["args"].get("n") == 0):
+        right_tool = right_args = True
+        language_exact = True
+    else:
+        right_tool = first is not None and first["name"] == case["tool"]
+        args = first["args"] if first else {}
+        language = str(args.get("language", ""))
+        right_args = (
+            right_tool
+            and language.lower() == case["language"].lower()
+            and args.get("n") == case["n"]
+            and (case["difficulty"] is None or args.get("difficulty_level") == case["difficulty"])
+        )
+        language_exact = language == case["language"]
+
+    if case["translate_to"] is None:
+        right_translate = not translate_calls
+    else:
+        right_translate = bool(translate_calls) and all(
+            str(c["args"].get("target_language", "")).lower() == case["translate_to"].lower()
+            and str(c["args"].get("source_language", "")).lower() == case["language"].lower()
+            for c in translate_calls
+        )
+
+    # Words sent for translation that the word tool never returned.
+    returned = set()
+    for c in word_calls:
+        try:
+            returned |= set(json.loads(c["output"] or "[]"))
+        except (TypeError, ValueError):
+            pass
+    sent = [w for c in translate_calls for w in c["args"].get("random_words", [])]
+    invented = [w for w in sent if w not in returned]
+
+    # The same tool called again with the same arguments: the model is stuck in a loop.
+    seen = [(c["name"], json.dumps(c["args"], sort_keys=True)) for c in calls]
+    repeated = len(seen) != len(set(seen))
+
+    # Translations that just return the source word (translate_words hides a missed word this way).
+    identity = total = 0
+    for c in translate_calls:
+        try:
+            pairs = json.loads(c["output"] or "{}").get("translations", [])
+        except (TypeError, ValueError):
+            pairs = []
+        total += len(pairs)
+        identity += sum(p.get("source") == p.get("target") for p in pairs)
+
+    return {
+        "completed": run["error"] is None,
+        "right_tool": right_tool,
+        "right_args": right_args,
+        "language_exact": language_exact,
+        "right_translate": right_translate,
+        "no_repeats": not repeated,
+        "all_right": run["error"] is None and right_tool and right_args and right_translate and not repeated,
+        "identity": identity,
+        "translated": total,
+        "tool_calls": len(calls),
+        "invented_words": invented,
+    }
+
+
+async def run_all():
+    cases = json.loads(CASES.read_text(encoding="utf-8"))["cases"]
+    graph = await main.build_graph()
+    results = []
+    for case in cases:
+        for i in range(1, RUNS + 1):
+            run = await run_case(graph, case)
+            run.update({"case": case["id"], "run": i})
+            results.append(run)
+            print(f"case {case['id']:>2} run {i}: {run['seconds']:>5}s "
+                  f"calls={[c['name'] for c in run['calls']]} error={run['error'] and run['error'][:80]}",
+                  flush=True)
+            OUT.write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
+    summarize(cases, results)
+
+
+def summarize(cases, results):
+    by_id = {c["id"]: c for c in cases}
+    scored = [(by_id[r["case"]], r, score(by_id[r["case"]], r)) for r in results]
+    n = len(scored)
+
+    def rate(key, rows=scored):
+        k = sum(s[key] for _, _, s in rows)
+        return f"{k}/{len(rows)} ({k / len(rows):.0%})"
+
+    print(f"\n== {n} runs ({len(cases)} cases x {RUNS})")
+    for key in ("completed", "right_tool", "right_args", "language_exact", "right_translate", "no_repeats",
+                "all_right"):
+        print(f"  {key:<16} {rate(key)}")
+    print(f"  tool calls per run: mean {sum(s['tool_calls'] for *_, s in scored) / n:.1f}, "
+          f"max {max(s['tool_calls'] for *_, s in scored)}")
+    print(f"  seconds per run: mean {sum(r['seconds'] for _, r, _ in scored) / n:.1f}, "
+          f"max {max(r['seconds'] for _, r, _ in scored)}")
+    identity = sum(s["identity"] for *_, s in scored)
+    translated = sum(s["translated"] for *_, s in scored)
+    print(f"  translations that return the source word: {identity}/{translated} ({identity / translated:.0%})")
+    for lang in sorted({c["language"] for c, *_ in scored if c["translate_to"]}):
+        rows = [s for c, _, s in scored if c["translate_to"] and c["language"] == lang]
+        i, t = sum(s["identity"] for s in rows), sum(s["translated"] for s in rows)
+        if t:
+            print(f"    from {lang}: {i}/{t} ({i / t:.0%})")
+    invented = [(c["id"], w) for c, _, s in scored for w in s["invented_words"]]
+    print(f"  runs with invented words: {sum(bool(s['invented_words']) for *_, s in scored)}; words: {invented}")
+
+    print("\nBy kind (all_right):")
+    kinds = defaultdict(list)
+    for row in scored:
+        kinds[row[0]["kind"]].append(row)
+    for kind, rows in sorted(kinds.items()):
+        print(f"  {kind:<16} {rate('all_right', rows)}")
+
+    print("\nPer case (all_right in 3 runs; problems):")
+    for case in cases:
+        rows = [row for row in scored if row[0]["id"] == case["id"]]
+        problems = []
+        for _, r, s in rows:
+            if r["error"]:
+                problems.append(r["error"].split(":")[0])
+            elif not s["all_right"]:
+                first = next((c for c in r["calls"] if c["name"] in WORD_TOOLS), None)
+                problems.append(f"{[c['name'] for c in r['calls']]} {first and first['args']}")
+        ok = sum(s["all_right"] for *_, s in rows)
+        print(f"  {case['id']:>2} {case['kind']:<16} {ok}/{len(rows)}  {case['prompt']}")
+        for p in sorted(set(problems)):
+            print(f"       - {p}")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "summary":
+        summarize(json.loads(CASES.read_text(encoding="utf-8"))["cases"],
+                  json.loads(OUT.read_text(encoding="utf-8")))
+    else:
+        asyncio.run(run_all())
