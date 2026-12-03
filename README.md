@@ -82,13 +82,25 @@ Run `clean-word-list.ipynb` from top to bottom. For each language in `languages`
 
 The transformer models are slow on the full lists (hundreds of thousands of words), so expect a long run.
 
-### 4. Run the translation model
+### 4. Pull the Ollama model
 
-`translate_words` in `agent/tool.py` calls a local Ollama model (`qwen2.5vl:7b`):
+Both the agent (`main.py`) and `translate_words` in `agent/tool.py` use `qwen3:8b`, which supports tool calling:
 
 ```bash
-ollama pull qwen2.5vl:7b
+ollama pull qwen3:8b
 ```
+
+### 5. Run the agent
+
+```bash
+python main.py
+```
+
+Optional settings (environment variables or a `.env` file):
+
+* `AGENT_MODEL` — Ollama model for the agent (default `qwen3:8b`; it must support tool calling).
+* `CLANKI_JS` — path to a built clanki (Anki) MCP server (`build/index.js`).
+  When it is unset, the agent runs without the Anki tools (`create-deck`, `create-card`).
 
 ## 📈 Learning Objectives
 

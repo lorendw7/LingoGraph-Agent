@@ -7,8 +7,9 @@ from langchain_ollama import ChatOllama
 from langchain_core.messages import HumanMessage
 
 translation_model = ChatOllama(
-    model="qwen2.5vl:7b",
-    temperature=0.7
+    model="qwen3:8b",
+    temperature=0.7,
+    reasoning=False,  # qwen3 thinks by default; skip it so the reply is plain JSON
 )
 
 @tool
