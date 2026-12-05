@@ -55,7 +55,7 @@ command line (`main.py`) or as an HTTP service (`service.py`, `POST /words`).
 - About 6% of English beginner words are still unusable (mostly names written in lower case, such as `montana`). The Spanish list has verb forms and words without accents (`psiquiatricas`); it is not measured yet.
 - Difficulty comes only from word frequency, so about a quarter of "beginner" words are really harder (`principal`, `syndrome`).
 - 8–14% of translations in agent runs with `qwen3:8b` are the source word. Most are correct (`tennis` in French), a few are missed translations.
-- The word labels and the accepted translations were judged by an LLM (Claude), using fixed rules, on small samples. I have not reviewed them by hand. The agent cases (right tool and arguments) are scored automatically.
+- The word labels and the accepted translations were judged by an LLM (Claude), using fixed rules, on small samples. I reviewed the 40 accepted translations by hand (2026-12-05) and agreed with all of them; the word labels are not reviewed yet. The agent cases (right tool and arguments) are scored automatically.
 
 Stage 4 is done; a lower thinking level cut translation output tokens by 81% on `gemini-3.8-flash`. See [ROADMAP.md](ROADMAP.md).
 

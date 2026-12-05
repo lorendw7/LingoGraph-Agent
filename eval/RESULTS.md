@@ -177,7 +177,8 @@ Same 20 requests, 3 runs each (`agent/runs.json`):
 - Lower-case names in the English list (`montana`, `leo`).
 - "Too hard" beginner words stay at about a quarter of the list: difficulty comes only from frequency.
 - The 1b test set has no messy words; a "should be missing" group would test the `null` rule directly.
-- All judging is still by one reviewer (Claude); the samples are small.
+- The word-list labels are still judged only by Claude; the samples are small. (The 40 accepted
+  translations were reviewed by the project owner on 2026-12-05; see Limits under Stage 1.)
 
 ## Stage 1: measuring the agent
 
@@ -298,6 +299,9 @@ Other findings:
 - **One judge.** Claude judged the word samples and wrote the accepted translations, using general knowledge
   of English, Chinese and CEFR levels, not a CEFR word list. B1 vs B2 is a judgement call. The project
   owner should review [wordlist/judgments.csv](wordlist/judgments.csv) and [translation/en_zh.json](translation/en_zh.json).
+  **Update (2026-12-05):** the project owner reviewed all 40 words in `translation/en_zh.json` and
+  agreed with every accepted translation. The word-list labels in `wordlist/judgments.csv` have not
+  been reviewed by a person yet.
 - **Small samples.** 50 words give a rate of 38% a 95% interval of roughly ±13 points; 20 agent cases
   cover the main request types but not every wording.
 - **One language pair** for translation (English → Chinese) in 1b, and only English and Spanish lists exist.

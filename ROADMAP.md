@@ -17,7 +17,8 @@ whether a change made things better or worse.
 Results: [eval/RESULTS.md](eval/RESULTS.md). In short: 38% of English beginner words are unusable (10% after
 dropping proper nouns); translation of real words is 98–100% correct; the agent picks the right tool and
 arguments in 60/60 runs but crashes in 9/60 (missing language, too many words); 28% of translations in agent
-runs return the source word. The judging was done by Claude, so the labels still need my own review.
+runs return the source word. The judging was done by Claude. I reviewed the 40 accepted translations on 2026-12-05 and agreed
+with all of them; the word-list labels still need my own review.
 
 I use English to Chinese for translation checks, because I can judge both languages myself.
 
