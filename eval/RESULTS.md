@@ -9,25 +9,37 @@
 
 Stage 3 found that thinking was most of Gemini 3's cost when translating: 2,717 output tokens for 40
 words, of which about 500 are the visible JSON. `translate_words` calls the model with `reasoning=False`;
-for Gemini 3 and later this now means thinking level `minimal` (Flash) or `low` (Pro).
+for Gemini 3 and later this now means thinking level `minimal` (Flash-Lite) or `low` (other models).
 
-Measured on 2026-12-03 with the translation test set (40 words × 3 runs, temperature 0):
+Measured on 2026-12-03 and 2026-12-05 with the translation test set (40 words × 3 runs, temperature 0
+for 2.5; Gemini 3 keeps its default temperature):
 
 | Model name sent | Thinking | Accepted | Output tokens per 40 words | Time per 40 words |
 | --- | --- | --- | --- | --- |
 | `gemini-2.5-flash` | default | 120/120 | 512 | 26.1 s (11.0 s rate-limit waits) |
 | `gemini-2.5-flash` | `thinking_budget=0` | 120/120 | 548 | 29.7 s (9.0 s rate-limit waits) |
 | `gemini-3.8-flash` (Stage 3) | default | 120/120 | 2,717 | 31.2 s |
-| `gemini-3.8-flash` | `minimal` | not measured: "high demand", then the free daily quota was used up | | |
+| `gemini-3.8-flash` | `minimal` | rejected: 400 "Thinking level MINIMAL is not supported for this model" | | |
+| `gemini-3.8-flash` | `low` | 120/120 | 512 | 133.4 s (2.7 s rate-limit waits) |
 
 - **No difference on `gemini-2.5-flash`, and the reason is that it is not 2.5 any more.** The client
   warned: "'gemini-2.5-flash' is served by 'gemini-3.5-flash-lite', which does not accept
   thinking_budget=0", and that it ignores the temperature too. That model already thinks minimally, so
   its output tokens are just the JSON. The code therefore sets thinking only for Gemini 3 names, and
   the service now uses the real name, `gemini-3.5-flash-lite`.
-- The saving should show on `gemini-3.8-flash`, which thinks a lot by default. That measurement is
-  still open (`EVAL_OUT=eval/translation/runs_gemini-3.8-flash_minimal.json python eval/translation_eval.py`
-  with `MODEL_NAME=gemini-3.8-flash`). Raw runs: `translation/runs_gemini-2.5-flash_*.json`.
+- **`gemini-3.8-flash` does not accept `minimal`.** The first attempt (2026-12-04) failed on its first
+  request with a 400, so the code used before this fix would have broken every translation on that
+  model. Now only Flash-Lite names get `minimal`; every other Gemini 3 model gets `low`
+  (agent/models.py, with a unit test).
+- **With `low`, thinking almost disappears and accuracy holds.** Output tokens fell from 2,717 to 512
+  per 40 words (−81%), which is about the size of the JSON answer itself. All 120 translations were
+  still accepted, and 37/40 words got the same answer in all 3 runs (36/40 with the default).
+- **The time did not improve; it got worse, and this run cannot say why.** The three runs took 131 s,
+  197 s and 72 s, against 31.2 s per run on 2026-12-03, and a single test request just before answered
+  at once. Fewer output tokens cannot make a call slower, so the likely cause is the free tier being
+  slow or busy that day (the client retries "high demand" errors quietly), but the eval does not record
+  retries. A fair time comparison needs both settings run back to back on the same day.
+- Raw runs: `translation/runs_gemini-3.8-flash_low.json`, `translation/runs_gemini-2.5-flash_*.json`.
 
 ## Stage 3: local model vs Gemini
 

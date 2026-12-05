@@ -57,7 +57,7 @@ command line (`main.py`) or as an HTTP service (`service.py`, `POST /words`).
 - 8–14% of translations in agent runs with `qwen3:8b` are the source word. Most are correct (`tennis` in French), a few are missed translations.
 - All evaluation judging was done by one reviewer, on small samples.
 
-Stage 4 is mostly done; still open: measuring the lower thinking level on `gemini-3.8-flash`. See [ROADMAP.md](ROADMAP.md).
+Stage 4 is done; a lower thinking level cut translation output tokens by 81% on `gemini-3.8-flash`. See [ROADMAP.md](ROADMAP.md).
 
 ## Tech stack
 

@@ -47,7 +47,7 @@ def test_gemini_2_keeps_the_temperature_asked_for(monkeypatch):
 
 
 @pytest.mark.parametrize("name, reasoning, budget, level", [
-    ("gemini-3.8-flash", False, None, "minimal"),
+    ("gemini-3.8-flash", False, None, "low"),  # it rejects "minimal" with a 400
     ("gemini-3.1-pro-preview", False, None, "low"),
     ("gemini-3.5-flash-lite", False, None, "minimal"),
     ("gemini-2.5-flash", False, None, None),  # served by gemini-3.5-flash-lite, which ignores it
