@@ -1,5 +1,7 @@
 # Roadmap
 
+**Finished (2026-12-05).** Stages 0–4 are done. The items marked "still open" below are known limitations, not planned work.
+
 The course part is done. From here, the work is my own: measure how well the agent works, fix what
 the numbers show, and run it as a small service. Each stage ends with a measurement, so I can tell
 whether a change made things better or worse.
@@ -68,7 +70,7 @@ a budget alert ([docs/DEPLOY.md](docs/DEPLOY.md)). It uses `gemini-3.5-flash-lit
 5. Anki stays local only (it needs the Anki desktop app). The cloud service returns JSON.
 6. Run the same evaluation on the local and the hosted model: accuracy, latency and cost per request.
 
-## Stage 4: Keep improving
+## Stage 4: Keep improving — done (2026-12-05)
 
 - GitHub Actions runs the unit tests on every push — done (2026-12-03). The translation evaluation
   runs on GitHub Actions when started by hand — done (2026-12-04); it needs the Gemini key as the
@@ -76,7 +78,7 @@ a budget alert ([docs/DEPLOY.md](docs/DEPLOY.md)). It uses `gemini-3.5-flash-lit
 - Log each request: the tools called, the number of steps, the time and the tokens used — done
   (2026-12-03): one JSON line per request, structured in Cloud Logging ([docs/DEPLOY.md](docs/DEPLOY.md#request-logs)).
 - Every wrong translation I find becomes a new test case — the tool is done (2026-12-03):
-  `python eval/add_word.py WORD ANSWER...` adds it to the group `reported`. Finding the words is ongoing.
+  `python eval/add_word.py WORD ANSWER...` adds it to the group `reported`.
 - Use a lower thinking level for `translate_words` on Gemini — done (2026-12-05): Gemini 3 gets
   thinking level "minimal" (Flash-Lite) or "low" (others, because `gemini-3.8-flash` rejects "minimal").
   On `gemini-3.8-flash` output tokens fell by 81% with all translations still accepted; on the deployed
