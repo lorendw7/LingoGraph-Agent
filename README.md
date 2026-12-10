@@ -2,14 +2,19 @@
 
 [![tests](https://github.com/lorendw7/LingoGraph-Agent/actions/workflows/tests.yml/badge.svg)](https://github.com/lorendw7/LingoGraph-Agent/actions/workflows/tests.yml)
 
-A small language-learning agent. I built it by following the free JetBrains course
+A small language-learning agent. It follows the free JetBrains course
 [AI Agent Course – Build a Language-Learning Agent with OpenAI, LangGraph, Ollama & MCP](https://www.youtube.com/watch?v=j4sNAwrx3kc)
 by Jodie Burchell ([t-redactyl](https://github.com/t-redactyl)).
 
 The agent design, the tools and the word-list notebook come from the course and its repository,
 [t-redactyl/language-learning-agent](https://github.com/t-redactyl/language-learning-agent).
-My own work on top of it: an evaluation with measured before/after results, error handling and unit
+Added on top of it: an evaluation with measured before/after results, error handling and unit
 tests, a word list filter, a model switch (local Ollama or a hosted API), an HTTP service and a Docker image.
+
+**Who wrote what.** An AI coding assistant wrote the code for these additions, including the tests and
+the evaluation scripts. My part was to decide what to build and in what order (measure, fix, measure
+again), to choose what to measure, and to check the results. I reviewed the 40 accepted translations by
+hand; I did not review every line of the code.
 
 The project is finished (2026-12-05). The known limitations below remain.
 
